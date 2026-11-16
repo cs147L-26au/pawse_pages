@@ -18,7 +18,11 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "edu.stanford.cs147l.au2026.pawsepages"
+      "package": "edu.stanford.cs147l.au2026.pawsepages",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -30,7 +34,16 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to show your location on the map during your walk."
+        }
+      ],
+      "@maplibre/maplibre-react-native",
+      "./plugins/with-map-glyphs",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
