@@ -48,9 +48,7 @@ export function useWalkTracker(
       if (perm !== "granted") return setStatus("denied");
 
       try {
-        sub = await Location.watchPositionAsync(
-          { accuracy: Location.Accuracy.High, distanceInterval: 5 }, // ~every 5 m
-          (loc) => {
+        const handle = (loc: Location.LocationObject) => {
             if (cancelled) return;
             const p = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
 
@@ -70,7 +68,18 @@ export function useWalkTracker(
                 distanceMeters(p, checkpoints[next].coordinate) < ARRIVAL_RADIUS_M) {
               markReached(next);
             }
-          },
+        };
+
+        // Show the map right away using the current position,
+        // then keep following as you walk (~every 5 m).
+        const first = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        }).catch(() => null);
+        if (first) handle(first);
+
+        sub = await Location.watchPositionAsync(
+          { accuracy: Location.Accuracy.High, distanceInterval: 5 },
+          handle,
         );
       } catch {
         setStatus("error");

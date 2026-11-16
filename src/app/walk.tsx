@@ -1,22 +1,26 @@
 // src/app/walk.tsx — the during-walk screen (left screen of the booklet)
-// Map + footer + checkpoint arrival. Database calls are tagged TODO(supabase)
-// for Andy to wire up through lib/db.ts.
+// Map + top buttons + footer + checkpoint arrival.
+// Styling comes from src/constants/theme.ts. Database calls are tagged
+// TODO(supabase) for Andy to wire up through lib/db.ts.
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HARDCODED_WALK } from "../config/routes";
+import { colors, radius, size, space, text } from "../constants/theme";
 import { formatMiles } from "../lib/geo";
 import { useWalkTracker } from "../hooks/useWalkTracker";
 import { useCountdown } from "../hooks/useCountdown";
 import WalkMap from "../components/WalkMap";
 import WalkFooter from "../components/WalkFooter";
 
-const BROWN = "#423531";
-
 export default function WalkScreen() {
   const { route, plannedMinutes, walkType } = HARDCODED_WALK;
   const startedAt = useRef(Date.now()).current;
+  const insets = useSafeAreaInsets();
+  const [soundOn, setSoundOn] = useState(true);
 
   // TODO(supabase): use the real walk id from createWalk() (Andy's GO button)
   const walkId = "demo-walk";
@@ -43,8 +47,8 @@ export default function WalkScreen() {
   if (status === "loading") {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={BROWN} />
-        <Text style={styles.msg}>Finding your location…</Text>
+        <ActivityIndicator color={colors.brown} />
+        <Text style={text.body}>Finding your location…</Text>
       </View>
     );
   }
@@ -52,7 +56,7 @@ export default function WalkScreen() {
   if (status === "denied" || status === "error" || !current) {
     return (
       <View style={styles.center}>
-        <Text style={styles.msg}>
+        <Text style={[text.body, { textAlign: "center" }]}>
           {status === "denied"
             ? "Location is off. Turn it on in Settings so Pawse & Pages can follow your walk."
             : "We couldn't find your location. Step outside or try again in a moment."}
@@ -61,13 +65,40 @@ export default function WalkScreen() {
     );
   }
 
+  const top = insets.top + space.sm;
+
   return (
     <View style={styles.screen}>
       <WalkMap route={route} walked={walked} reachedCount={reachedCount} center={current} />
 
-      {/* End walk (X) — TODO: show the "End your walk?" confirmation first */}
-      <Pressable style={styles.close} accessibilityRole="button" accessibilityLabel="End walk">
-        <Text style={styles.closeText}>✕</Text>
+      {/* ✕ End walk — TODO: show the "End your walk?" confirmation first */}
+      <Pressable
+        style={[styles.circleButton, { top, left: space.lg }]}
+        accessibilityRole="button"
+        accessibilityLabel="End walk"
+      >
+        <Ionicons name="close" size={32} color={colors.white} />
+      </Pressable>
+
+      {/* 🔊 Spoken directions on/off — TODO: hook up expo-speech (Sprint 2) */}
+      <Pressable
+        style={[styles.soundButton, { top, right: space.lg }]}
+        onPress={() => setSoundOn((on) => !on)}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: soundOn }}
+        accessibilityLabel="Spoken directions"
+        hitSlop={8}
+      >
+        <Ionicons name={soundOn ? "volume-high" : "volume-mute"} size={40} color={colors.brown} />
+      </Pressable>
+
+      {/* ? Help — TODO: open the help sheet */}
+      <Pressable
+        style={[styles.circleButton, { top: top + size.iconButton + space.md, right: space.lg }]}
+        accessibilityRole="button"
+        accessibilityLabel="Help"
+      >
+        <Text style={text.helpMark}>?</Text>
       </Pressable>
 
       <WalkFooter
@@ -84,11 +115,18 @@ export default function WalkScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
-  msg: { color: BROWN, textAlign: "center", fontSize: 15 },
-  close: {
-    position: "absolute", top: 60, left: 16, width: 52, height: 52, borderRadius: 26,
-    backgroundColor: BROWN, alignItems: "center", justifyContent: "center",
+  center: {
+    flex: 1, alignItems: "center", justifyContent: "center",
+    gap: space.md, padding: space.xl, backgroundColor: colors.cream,
   },
-  closeText: { color: "#fff", fontSize: 22, fontWeight: "700" },
+  circleButton: {
+    position: "absolute",
+    width: size.iconButton, height: size.iconButton, borderRadius: radius.round,
+    backgroundColor: colors.brown, alignItems: "center", justifyContent: "center",
+  },
+  soundButton: {
+    position: "absolute",
+    width: size.iconButton, height: size.iconButton,
+    alignItems: "center", justifyContent: "center",
+  },
 });

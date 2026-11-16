@@ -1,13 +1,13 @@
 // src/components/WalkMap.tsx
 // Prince's MapLibre map + the walk on top of it:
-//   • route still ahead: thin brown line (like the progress-bar track)
-//   • walked path: green with a brown edge (like the filled progress bar)
-//   • checkpoints A–D: brown pins, green once reached
-//   • you: MapLibre's UserLocation puck
-//
-// Uses @maplibre/maplibre-react-native v11 (needs a dev build, not Expo Go).
+//   • planned route: brown line through start → A → B → C → D
+//   • walked path: green with a brown outline (like the progress bar)
+//   • start: green paw pin · checkpoints: brown letter pins, green once reached
+//   • you: MapLibre's blue location dot
+// Colors/sizes come from src/constants/theme.ts.
 
 import { StyleSheet, Text, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   Camera,
   GeoJSONSource,
@@ -19,11 +19,9 @@ import {
 } from "@maplibre/maplibre-react-native";
 
 import mapStyle from "../constants/map-style.json"; // Prince's custom style
-import type { Route, LatLng } from "../config/routes";
+import { colors, size, text } from "../constants/theme";
+import type { LatLng, Route } from "../config/routes";
 import { toLngLat } from "../lib/geo";
-
-const BROWN = "#423531";
-const GREEN = "#DEECB6";
 
 type Props = {
   route: Route;
@@ -40,9 +38,10 @@ function line(points: LatLng[]): GeoJSON.Feature<GeoJSON.LineString> {
   };
 }
 
+const ROUND = { "line-cap": "round", "line-join": "round" } as const;
+
 export default function WalkMap({ route, walked, reachedCount, center }: Props) {
-  // Planned route: start → A → B → C → D (straight lines for Sprint 1;
-  // Sprint 2: replace with a real walking route from a directions API).
+  // Sprint 1: straight lines between points. Sprint 2: real walking directions.
   const planned = [route.start.coordinate, ...route.checkpoints.map((c) => c.coordinate)];
 
   return (
@@ -53,37 +52,37 @@ export default function WalkMap({ route, walked, reachedCount, center }: Props) 
     >
       <Camera initialViewState={{ center: toLngLat(center), zoom: 15.5 }} />
 
-      {/* Route still ahead */}
       <GeoJSONSource id="route-planned" data={line(planned)}>
         <Layer
           id="route-planned-line"
           type="line"
-          layout={{ "line-cap": "round", "line-join": "round" }}
-          paint={{ "line-color": BROWN, "line-width": 4 }}
+          layout={ROUND}
+          paint={{ "line-color": colors.brown, "line-width": size.routeLine }}
         />
       </GeoJSONSource>
 
-      {/* Walked path: brown edge underneath, green on top */}
       {walked.length > 1 && (
         <GeoJSONSource id="route-walked" data={line(walked)}>
           <Layer
             id="route-walked-edge"
             type="line"
-            layout={{ "line-cap": "round", "line-join": "round" }}
-            paint={{ "line-color": BROWN, "line-width": 9 }}
+            layout={ROUND}
+            paint={{ "line-color": colors.brown, "line-width": size.walkedEdge }}
           />
           <Layer
             id="route-walked-fill"
             type="line"
-            layout={{ "line-cap": "round", "line-join": "round" }}
-            paint={{ "line-color": GREEN, "line-width": 5 }}
+            layout={ROUND}
+            paint={{ "line-color": colors.green, "line-width": size.walkedFill }}
           />
         </GeoJSONSource>
       )}
 
-      {/* Start point */}
+      {/* Start: paw pin */}
       <ViewAnnotation id="start" lngLat={toLngLat(route.start.coordinate)} anchor="center">
-        <View style={styles.start} accessibilityLabel={`Start: ${route.start.label}`} />
+        <View style={styles.start} accessibilityLabel={`Start: ${route.start.label}`}>
+          <MaterialCommunityIcons name="paw" size={18} color={colors.brown} />
+        </View>
       </ViewAnnotation>
 
       {/* Checkpoints A–D */}
@@ -95,13 +94,12 @@ export default function WalkMap({ route, walked, reachedCount, center }: Props) 
               style={[styles.pin, done && styles.pinDone]}
               accessibilityLabel={`Checkpoint ${c.id}, ${c.label}, ${done ? "reached" : "upcoming"}`}
             >
-              <Text style={[styles.pinText, done && styles.pinTextDone]}>{c.id}</Text>
+              <Text style={[text.pinLetter, done && { color: colors.brown }]}>{c.id}</Text>
             </View>
           </ViewAnnotation>
         );
       })}
 
-      {/* You are here */}
       <UserLocation />
     </Map>
   );
@@ -109,14 +107,13 @@ export default function WalkMap({ route, walked, reachedCount, center }: Props) 
 
 const styles = StyleSheet.create({
   pin: {
-    width: 34, height: 34, borderRadius: 17, backgroundColor: BROWN,
-    alignItems: "center", justifyContent: "center",
+    width: size.mapPin, height: size.mapPin, borderRadius: size.mapPin / 2,
+    backgroundColor: colors.brown, alignItems: "center", justifyContent: "center",
   },
-  pinDone: { backgroundColor: GREEN, borderWidth: 2, borderColor: BROWN },
-  pinText: { color: "#fff", fontSize: 17, fontFamily: "DMSerifDisplay" },
-  pinTextDone: { color: BROWN },
+  pinDone: { backgroundColor: colors.green, borderWidth: 2.5, borderColor: colors.brown },
   start: {
-    width: 16, height: 16, borderRadius: 8, backgroundColor: GREEN,
-    borderWidth: 2.5, borderColor: BROWN,
+    width: size.startPin, height: size.startPin, borderRadius: size.startPin / 2,
+    backgroundColor: colors.green, borderWidth: 2.5, borderColor: colors.brown,
+    alignItems: "center", justifyContent: "center",
   },
 });
