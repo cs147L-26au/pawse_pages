@@ -42,7 +42,8 @@
         }
       ],
       "@maplibre/maplibre-react-native",
-      "./plugins/with-map-glyphs"
+      "./plugins/with-map-glyphs",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
