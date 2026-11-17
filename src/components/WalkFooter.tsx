@@ -1,12 +1,11 @@
-// src/components/WalkFooter.tsx — bottom panel from Figma:
-//   PROGRESS · N OF 4 CHECKPOINTS
-//   (paw)━━(A)━━(B)━━(C)━━(D)
+// src/components/WalkFooter.tsx — design system "Walk footer":
+//   Progress · N of 4 checkpoints
+//   (start)━━(A)━━(B)━━(C)━━(D)     green line up to the last reached pin
 //   TIME LEFT   PACE   WALKED
 // Long-press = demo shortcut to "arrive" at the next checkpoint.
-// Colors/fonts/sizes come from src/constants/theme.ts.
 
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { colors, radius, size, space, text } from "../constants/theme";
 
@@ -14,40 +13,39 @@ type Props = {
   checkpointIds: string[]; // ["A","B","C","D"]
   reachedCount: number;
   minutesLeft: number;
-  pace: string; // e.g. "steady"
-  walkedLabel: string; // e.g. "0.4 mi"
+  pace: string;
+  walkedLabel: string;
+  bottomInset: number;
   onDemoSkip?: () => void;
 };
 
 export default function WalkFooter({
-  checkpointIds, reachedCount, minutesLeft, pace, walkedLabel, onDemoSkip,
+  checkpointIds, reachedCount, minutesLeft, pace, walkedLabel, bottomInset, onDemoSkip,
 }: Props) {
   const total = checkpointIds.length;
+  const fill = total ? reachedCount / total : 0;
+  const [barW, setBarW] = useState(0);
 
   return (
     <Pressable
       onLongPress={onDemoSkip}
       delayLongPress={800}
-      style={styles.footer}
+      style={[styles.footer, { paddingBottom: space.md + bottomInset }]}
       accessible
       accessibilityRole="summary"
       accessibilityLabel={`Progress: ${reachedCount} of ${total} checkpoints. ${minutesLeft} minutes left. Pace ${pace}. Walked ${walkedLabel}.`}
     >
-      <Text style={text.caption}>
-        Progress · {reachedCount} of {total} checkpoints
-      </Text>
+      <Text style={styles.caption}>Progress · {reachedCount} of {total} checkpoints</Text>
 
-      {/* Progress bar: line behind, dots on top */}
-      <View style={styles.bar}>
+      <View style={styles.bar} onLayout={(e) => setBarW(e.nativeEvent.layout.width)}>
         <View style={styles.track} />
-        <View style={[styles.dot, styles.dotDone]}>
-          <MaterialCommunityIcons name="paw" size={14} color={colors.brown} />
-        </View>
+        <View style={[styles.fill, { width: Math.max(0, (barW - D) * fill) }]} />
+        <View style={[styles.dot, styles.start]} />
         {checkpointIds.map((id, i) => {
           const done = i < reachedCount;
           return (
             <View key={id} style={[styles.dot, done && styles.dotDone]}>
-              <Text style={[text.barLetter, done && { color: colors.brown }]}>{id}</Text>
+              <Text style={[text.barLetter, done && { color: colors.ink }]}>{id}</Text>
             </View>
           );
         })}
@@ -66,31 +64,29 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.stat}>
       <Text style={text.statLabel}>{label}</Text>
-      <Text style={text.statValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
+      <Text style={text.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
     </View>
   );
 }
 
+const D = size.barDot;
+
 const styles = StyleSheet.create({
   footer: {
-    position: "absolute", left: 0, right: 0, bottom: 0,
-    backgroundColor: colors.cream,
-    borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
-    paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xxl,
-    gap: space.md,
+    position: "absolute", left: 0, right: 0, bottom: 0, minHeight: size.footerHeight,
+    backgroundColor: colors.white, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
+    paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.sm,
   },
-  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  track: {
-    position: "absolute", left: size.barDot / 2, right: size.barDot / 2,
-    height: 4, backgroundColor: colors.brown,
-  },
+  caption: { fontFamily: text.statLabel.fontFamily, fontSize: 10, color: colors.ink },
+  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: D },
+  track: { position: "absolute", left: D / 2, right: D / 2, height: 3, backgroundColor: colors.brown },
+  fill: { position: "absolute", left: D / 2, height: 4, backgroundColor: colors.green },
   dot: {
-    width: size.barDot, height: size.barDot, borderRadius: size.barDot / 2,
-    backgroundColor: colors.brown, alignItems: "center", justifyContent: "center",
+    width: D, height: D, borderRadius: D / 2, backgroundColor: colors.brown,
+    alignItems: "center", justifyContent: "center",
   },
-  dotDone: { backgroundColor: colors.green, borderWidth: 2, borderColor: colors.brown },
-  stats: { flexDirection: "row", marginTop: space.xs },
-  stat: { flex: 1, alignItems: "center", gap: space.xs },
+  dotDone: { backgroundColor: colors.green, borderWidth: 1.5, borderColor: colors.ink },
+  start: { backgroundColor: colors.green, borderWidth: 1.5, borderColor: colors.ink },
+  stats: { flexDirection: "row" },
+  stat: { flex: 1, alignItems: "center", gap: 2 },
 });
