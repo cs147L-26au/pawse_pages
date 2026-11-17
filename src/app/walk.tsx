@@ -1,15 +1,17 @@
 // src/app/walk.tsx — the during-walk screen (left screen of the booklet)
 // Map + top buttons + footer + checkpoint arrival.
-// Styling comes from src/constants/theme.ts. Database calls are tagged
-// TODO(supabase) for Andy to wire up through lib/db.ts.
+// Styling comes from src/constants/theme.ts. Database calls go through
+// lib/db.ts (updateWalk); the paired right phone sees each save live.
 
 import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HARDCODED_WALK } from "../config/routes";
 import { colors, radius, size, space, text } from "../constants/theme";
+import { updateWalk, type WalkChanges } from "../lib/db";
 import { formatMiles } from "../lib/geo";
 import { useWalkTracker } from "../hooks/useWalkTracker";
 import { useCountdown } from "../hooks/useCountdown";
@@ -22,23 +24,36 @@ export default function WalkScreen() {
   const insets = useSafeAreaInsets();
   const [soundOn, setSoundOn] = useState(true);
 
-  // TODO(supabase): use the real walk id from createWalk() (Andy's GO button)
-  const walkId = "demo-walk";
+  // Walk id from createWalk() on the landing screen's GO button. Missing if the
+  // walk couldn't be saved (or you opened /walk from the dev menu): then the
+  // walk still works, it just isn't saved.
+  const { walkId } = useLocalSearchParams<{ walkId?: string }>();
+
+  // Save to Supabase without blocking the walk if the network is flaky.
+  const save = (changes: WalkChanges) => {
+    if (!walkId) return;
+    updateWalk(walkId, changes).catch((e) => console.warn("[supabase] updateWalk failed", e));
+  };
 
   const { status, current, walked, distance, reachedCount, skipToNext } = useWalkTracker(
     route.checkpoints,
     (checkpoint, index) => {
-      // TODO(supabase): updateWalk(walkId, { status: "at_checkpoint", current_checkpoint: checkpoint.id, checkpoints_reached: index + 1, distance_m: distance })
-      console.log("[supabase] updateWalk", walkId, {
-        status: "at_checkpoint",
-        current_checkpoint: checkpoint.id,
+      const isLast = index === route.checkpoints.length - 1;
+      save({
+        // The DB stores checkpoints as numbers: A = 1, B = 2, …
+        current_checkpoint: index + 1,
         checkpoints_reached: index + 1,
+        distance_m: Math.round(distance),
+        ...(isLast
+          ? {
+              // ended_at is filled in by updateWalk()
+              status: "finished",
+              path: walked.map((p) => ({ lat: p.latitude, lng: p.longitude })),
+            }
+          : { status: "at_checkpoint" }),
       });
-      // TODO: open the checkpoint letters pop-up here
-      if (index === route.checkpoints.length - 1) {
-        // TODO(supabase): updateWalk(walkId, { status: "finished", ended_at, path: walked })
-        console.log("[supabase] updateWalk", walkId, { status: "finished" });
-      }
+      // TODO: open the checkpoint letters pop-up here. (The save above already
+      // tells the right phone's Reflect screen which checkpoint was reached.)
     },
   );
 

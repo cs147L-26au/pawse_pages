@@ -17,6 +17,8 @@ export type Walk = {
   planned_minutes: number | null;
   walk_type: string | null;
   path: PathPoint[];
+  /** 4-digit code that links the left phone's walk to the right phone. */
+  pair_code: string | null;
   started_at: string;
   ended_at: string | null;
 };
@@ -37,6 +39,8 @@ export type WalkSettings = {
   walkType?: string;
   chosenLetter?: string;
   path?: PathPoint[];
+  /** The right phone's pair code, so that phone can follow this walk. */
+  pairCode?: string;
 };
 
 /** Fields the map screen is allowed to change. */
@@ -63,6 +67,7 @@ export async function createWalk(settings: WalkSettings = {}): Promise<string> {
       walk_type: settings.walkType ?? null,
       chosen_letter: settings.chosenLetter ?? null,
       path: settings.path ?? [],
+      pair_code: settings.pairCode ?? null,
     })
     .select("id")
     .single();
@@ -161,9 +166,46 @@ export function onWalkChange(
   };
 }
 
+/**
+ * Right screen (blank page): get called when the paired left phone presses GO,
+ * i.e. a new walk is created with this `pairCode`. Only walks created after the
+ * listener connects are reported. Returns an unsubscribe function:
+ *
+ *   useEffect(() => onNewWalk(pairCode, (walk) => router.push(...)), [pairCode]);
+ */
+export function onNewWalk(pairCode: string, callback: (walk: Walk) => void): () => void {
+  let active = true;
+
+  const channel = supabase
+    .channel(`new-walks-${pairCode}-${Math.random().toString(36).slice(2)}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "walks", filter: `pair_code=eq.${pairCode}` },
+      (payload) => {
+        if (active) callback(payload.new as Walk);
+      }
+    )
+    .subscribe((status, err) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn(`onNewWalk ${status}`, err?.message ?? "");
+      }
+    });
+
+  return () => {
+    active = false;
+    supabase.removeChannel(channel);
+  };
+}
+
 // ---------- Reflections ----------
 
-/** Reflect screen: save an entry for a checkpoint. */
+/**
+ * Reflect screen: save an entry for a checkpoint.
+ * `checkpoint` is a number: 1 = A, 2 = B, 3 = C, 4 = D (same as
+ * walk.current_checkpoint). Drawing → mode "drawing", speaking → mode "voice".
+ *
+ *   await saveReflection({ walkId, checkpoint: 1, mode: "voice", text: transcript });
+ */
 export async function saveReflection(params: {
   walkId: string;
   checkpoint: number;

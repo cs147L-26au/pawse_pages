@@ -24,6 +24,10 @@ export const colors = {
   cream: "#F4F0EA", // footer / page background
   paper: "#F7F6F4", // right-screen journal page
   white: "#FFFFFF",
+  // Settings screen
+  divider: "#D9CFC6", // settings dividers, switch "off" track
+  segment: "#E6DED6", // segmented control background
+  danger: "#9A4A3A", // destructive links ("Delete all reflections…")
 } as const;
 
 // ── Fonts ─────────────────────────────────────────────────────────────────
