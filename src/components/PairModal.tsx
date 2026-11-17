@@ -57,7 +57,7 @@ export function PairModal({ visible, onClose }: { visible: boolean; onClose: () 
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.button, styles.secondary, pressed && styles.pressed]}
               >
-                <Text style={[styles.buttonText, { color: colors.danger }]}>UNPAIR</Text>
+                <Text style={[styles.buttonText, { color: colors.sealRed }]}>UNPAIR</Text>
               </Pressable>
             ) : (
               <Pressable
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     padding: space.xl,
     backgroundColor: "rgba(0, 0, 0, 0.35)",
   },
-  card: { padding: space.xl, borderRadius: radius.md, backgroundColor: colors.cream, gap: space.md },
+  card: { padding: space.xl, borderRadius: radius.control, backgroundColor: colors.cream, gap: space.md },
   hint: { color: colors.gray },
   input: {
     fontFamily: fonts.serif,
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   button: {
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
-    borderRadius: radius.sm,
+    borderRadius: radius.control,
     alignItems: "center",
   },
   primary: { backgroundColor: colors.brown },

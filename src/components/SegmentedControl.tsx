@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
     height: HEIGHT,
     padding: INSET,
     borderRadius: 9,
-    backgroundColor: colors.segment,
+    backgroundColor: colors.sand,
   },
   segment: { alignItems: "center", justifyContent: "center", borderRadius: 6 },
   selected: { backgroundColor: colors.brown },

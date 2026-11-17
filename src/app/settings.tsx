@@ -178,9 +178,9 @@ function ToggleRow({
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: colors.okGreen, false: colors.divider }}
+        trackColor={{ true: colors.okGreen, false: colors.border }}
         thumbColor={colors.white}
-        ios_backgroundColor={colors.divider}
+        ios_backgroundColor={colors.border}
         accessibilityLabel={title}
       />
     </View>
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   textSizeGlyph: { fontFamily: fonts.serif, includeFontPadding: false },
   divider: {
     height: 1,
-    backgroundColor: colors.divider,
+    backgroundColor: colors.border,
     marginTop: 22,
     marginBottom: 19,
   },
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   deleteText: {
     fontFamily: fonts.sansBold,
     fontSize: 14,
-    color: colors.danger,
+    color: colors.sealRed,
     textDecorationLine: "underline",
   },
   doneButton: {

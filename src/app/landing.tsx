@@ -14,12 +14,23 @@ import { colors, fonts } from "../constants/theme";
 import { createWalk } from "../lib/db";
 import { displayCapsOffset } from "../lib/fontMetrics";
 import { usePairedCode } from "../lib/pairing";
+import { setActiveWalkId } from "../lib/sync";
+import { useWalkSession } from "../state/walkSession";
 
 export default function LandingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { dispatch } = useWalkSession();
   const [starting, setStarting] = useState(false);
   const pairCode = usePairedCode(); // set from the dev menu's "Pair phones"
+
+  // Fresh walk session on BOTH phones ("reset" is synced), then open the map.
+  // walkId = where sync.ts records progress (null = this walk isn't saved).
+  const openWalk = (walkId: string | null) => {
+    setActiveWalkId(walkId);
+    dispatch({ type: "reset", at: Date.now() });
+    router.push("/walk");
+  };
 
   const onGo = () => {
     if (pairCode) return startWalk(pairCode);
@@ -33,8 +44,8 @@ export default function LandingScreen() {
     );
   };
 
-  // GO: create the walk in Supabase (tagged with the pair code so the right
-  // phone sees it), then open the walk screen with its id.
+  // GO: create the walk in Supabase (tagged with the pair code, which is what
+  // tells the paired right phone to open its reflect page), then open the walk.
   const startWalk = async (code: string | null) => {
     if (starting) return;
     setStarting(true);
@@ -44,7 +55,7 @@ export default function LandingScreen() {
         walkType: HARDCODED_WALK.walkType,
         pairCode: code ?? undefined,
       });
-      router.push({ pathname: "/walk", params: { walkId } });
+      openWalk(walkId);
     } catch (e) {
       console.warn("[supabase] createWalk failed", e);
       Alert.alert(
@@ -52,7 +63,7 @@ export default function LandingScreen() {
         "Check your internet connection. You can still walk, but this one won't be saved.",
         [
           { text: "Cancel", style: "cancel" },
-          { text: "Walk anyway", onPress: () => router.push("/walk") },
+          { text: "Walk anyway", onPress: () => openWalk(null) },
         ],
       );
     } finally {

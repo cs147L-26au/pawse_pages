@@ -28,7 +28,7 @@ export default function DevMenu() {
         accessible
         accessibilityLabel={`This phone's pair code: ${myCode.split("").join(" ")}`}
       >
-        <Text style={text.caption}>This phone's code</Text>
+        <Text style={text.overline}>This phone's code</Text>
         <Text style={styles.code}>{myCode}</Text>
         <Text style={[text.body, styles.codeHint]}>
           Right phone: enter this on the left phone, then open Right screen.
@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   button: {
     width: 200,
     paddingVertical: 14,
-    borderRadius: radius.sm,
+    borderRadius: radius.control,
     alignItems: "center",
     backgroundColor: colors.ink,
   },
