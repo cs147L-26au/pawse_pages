@@ -16,6 +16,7 @@ type Status = "loading" | "denied" | "error" | "tracking";
 export function useWalkTracker(
   checkpoints: Checkpoint[],
   onArrive?: (checkpoint: Checkpoint, index: number) => void,
+  sessionKey?: number, // change it (e.g. walk start time) to start a fresh walk
 ) {
   const [status, setStatus] = useState<Status>("loading");
   const [current, setCurrent] = useState<LatLng | null>(null);
@@ -91,6 +92,14 @@ export function useWalkTracker(
       sub?.remove(); // stop GPS when the walk screen closes
     };
   }, [checkpoints, markReached]);
+
+  // New walk: clear progress, keep following your location.
+  useEffect(() => {
+    reachedRef.current = 0;
+    setReachedCount(0);
+    setDistance(0);
+    setWalked(lastRef.current ? [lastRef.current] : []);
+  }, [sessionKey]);
 
   /** Demo shortcut: pretend you arrived at the next checkpoint. */
   const skipToNext = useCallback(() => markReached(reachedRef.current), [markReached]);

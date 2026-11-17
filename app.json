@@ -43,7 +43,13 @@
       ],
       "@maplibre/maplibre-react-native",
       "./plugins/with-map-glyphs",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow $(PRODUCT_NAME) to record your spoken reflections."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
