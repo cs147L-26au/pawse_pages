@@ -5,16 +5,19 @@
 // shared walk session (src/state/walkSession.tsx + src/lib/sync.ts).
 
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { ImageBackground, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors } from "../constants/theme";
+import { DevButton } from "../components/DevButton";
+import { colors, space } from "../constants/theme";
 import { onNewWalk } from "../lib/db";
 import { useMyPairCode } from "../lib/pairing";
-import { setActiveWalkId } from "../lib/sync";
+import { setActiveWalkId, subscribeSignals } from "../lib/sync";
 
 export default function BlankScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const pairCode = useMyPairCode();
 
   // Only listen while this screen is showing, so coming back here later
@@ -30,16 +33,34 @@ export default function BlankScreen() {
     ),
   );
 
+  // Left phone tapped DONE on the walk summary → come back to this blank page.
+  // This screen stays mounted underneath /reflect, so it can listen the whole
+  // time (useEffect, not useFocusEffect).
+  useEffect(
+    () =>
+      subscribeSignals((signal) => {
+        if (signal === "walkClosed") router.dismissTo("/blank");
+      }),
+    [router],
+  );
+
   return (
     <ImageBackground
       source={require("../../assets/blank-bg.png")}
       style={styles.background}
       resizeMode="cover"
       accessibilityLabel="Blank page, waiting for the walk to start"
-    />
+    >
+      {/* Dev-only: swipe-back is off, so this is the way back. */}
+      <DevButton
+        label="Dev menu"
+        onPress={() => router.dismissTo("/")}
+        style={{ position: "absolute", top: insets.top + space.md }}
+      />
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  background: { flex: 1, backgroundColor: colors.cream },
+  background: { flex: 1, alignItems: "center", backgroundColor: colors.cream },
 });

@@ -14,7 +14,9 @@ export default function RootLayout() {
     // walk; src/lib/sync.ts keeps the two phones' sessions in step.
     // Adding a screen: just create src/app/<name>.tsx (no list to update here).
     <WalkSessionProvider>
-      <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
+      {/* gestureEnabled: false — no swipe-back. Screens change only through
+          buttons, so a stray swipe can't pull a phone out of the walk. */}
+      <Stack screenOptions={{ headerShown: false, animation: "fade", gestureEnabled: false }} />
     </WalkSessionProvider>
   );
 }

@@ -12,6 +12,7 @@ import { HARDCODED_WALK } from "../config/routes";
 import { LETTERS } from "../config/letters";
 import { colors, space, text } from "../constants/theme";
 import { formatMiles } from "../lib/geo";
+import { publishSignal } from "../lib/sync";
 import { useWalkTracker } from "../hooks/useWalkTracker";
 import { useCountdown } from "../hooks/useCountdown";
 import { useActiveEntries, useWalkSession } from "../state/walkSession";
@@ -41,6 +42,16 @@ export default function WalkScreen() {
   const pace = walkType.toLowerCase();
   const lastId = route.checkpoints[route.checkpoints.length - 1]?.id;
 
+  // "Not now" / "Skip this reflection": back to walking, except at the LAST
+  // checkpoint, where there's nothing left to walk to, so the walk finishes
+  // (same synced action as CONTINUE WALKING after the last checkpoint).
+  const leaveCheckpoint = (type: "notNow" | "skipReflection") =>
+    dispatch(
+      state.activeCheckpoint === lastId
+        ? { type: "continueWalking", isLast: true, at: Date.now() }
+        : { type },
+    );
+
   if (state.phase === "finished") {
     const minutes = Math.max(1, Math.round(((state.endedAt ?? Date.now()) - state.startedAt) / 60000));
     return (
@@ -51,9 +62,13 @@ export default function WalkScreen() {
         reflections={state.entries.length}
         topInset={insets.top}
         onViewReflections={() => router.push("/reflect")}
+        // Back to the landing page, and send the right phone back to its blank
+        // page. No reset here: resetting first re-renders this screen as a fresh
+        // walk during the fade (a visible flash), and GO on the landing page
+        // already resets both phones for the next walk.
         onDone={() => {
-          dispatch({ type: "reset", at: Date.now() });
-          router.dismissTo("/landing"); // back to the landing page for the next walk
+          publishSignal("walkClosed");
+          router.dismissTo("/landing");
         }}
       />
     );
@@ -145,7 +160,7 @@ export default function WalkScreen() {
           ))}
           <PopupActions>
             <Text style={[text.link, { color: colors.white }]} accessibilityRole="button"
-              onPress={() => dispatch({ type: "notNow" })}>Not now</Text>
+              onPress={() => leaveCheckpoint("notNow")}>Not now</Text>
           </PopupActions>
         </Popup>
       )}
@@ -162,7 +177,7 @@ export default function WalkScreen() {
           <PopupActions>
             <Button label="Continue" variant="white" size="compact" onPress={() => dispatch({ type: "startReflecting" })} />
             <Text style={[text.link, { color: colors.white }]} accessibilityRole="button"
-              onPress={() => dispatch({ type: "skipReflection" })}>Skip this reflection</Text>
+              onPress={() => leaveCheckpoint("skipReflection")}>Skip this reflection</Text>
           </PopupActions>
         </Popup>
       )}
