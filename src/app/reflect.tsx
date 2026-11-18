@@ -114,7 +114,14 @@ function DraftView({ draft, n, hasEarlier }: { draft: Draft; n: number; hasEarli
 
   return (
     <View style={{ flex: 1, gap: space.md }}>
-      {hasEarlier && entries.map((e, i) => <EntryCard key={e.id} entry={e} n={i + 1} />)}
+      {/* Earlier entries scroll in their own capped area, so however many
+          there are, the pad/recorder and UNDO / SAVE stay on screen. (The pad
+          stays outside the ScrollView so drawing doesn't fight scrolling.) */}
+      {hasEarlier && (
+        <ScrollView style={styles.earlier} contentContainerStyle={{ gap: space.md }}>
+          {entries.map((e, i) => <EntryCard key={e.id} entry={e} n={i + 1} />)}
+        </ScrollView>
+      )}
       {hasEarlier
         ? <Divider label={`Entry ${n} · ${draft.mode === "draw" ? "Drawing" : "Speaking"}`} />
         : (
@@ -176,6 +183,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.round, paddingVertical: 5, paddingHorizontal: 10,
   },
   actions: { flexDirection: "row", justifyContent: "space-between" },
+  earlier: { flexGrow: 0, maxHeight: "40%" },
   divider: { flexDirection: "row", alignItems: "center", gap: space.sm },
   line: { flex: 1, height: 1, backgroundColor: colors.border },
 });
