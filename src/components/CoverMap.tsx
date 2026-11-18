@@ -6,21 +6,11 @@
 import * as Location from "expo-location";
 import { useEffect, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import type { StyleSpecification } from "@maplibre/maplibre-react-native";
+import { Camera, Map, type StyleSpecification } from "@maplibre/maplibre-react-native";
 
 import mapStyle from "../constants/map-style.json";
 import type { LatLng } from "../config/routes";
 import { toLngLat } from "../lib/geo";
-
-// MapLibre is native code: it only exists in a development build. Load it
-// lazily so the cover still works (with the static image) in Expo Go or an
-// older build instead of crashing the whole app.
-let MapLibre: typeof import("@maplibre/maplibre-react-native") | null = null;
-try {
-  MapLibre = require("@maplibre/maplibre-react-native");
-} catch {
-  MapLibre = null;
-}
 
 // Same style as the walk map, minus every text/icon (symbol) layer.
 const NO_LABELS: StyleSpecification = {
@@ -49,8 +39,8 @@ export default function CoverMap() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Image source={require("../../assets/map-blurred.png")} style={StyleSheet.absoluteFill} resizeMode="cover" />
-      {here && MapLibre && (
-        <MapLibre.Map
+      {here && (
+        <Map
           style={StyleSheet.absoluteFill}
           mapStyle={NO_LABELS}
           dragPan={false}
@@ -63,8 +53,8 @@ export default function CoverMap() {
           logo={false}
           compass={false}
         >
-          <MapLibre.Camera initialViewState={{ center: toLngLat(here), zoom: 15.4 }} />
-        </MapLibre.Map>
+          <Camera initialViewState={{ center: toLngLat(here), zoom: 15.4 }} />
+        </Map>
       )}
     </View>
   );
