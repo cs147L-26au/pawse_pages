@@ -15,6 +15,7 @@
       "infoPlist": {
         "NSSpeechRecognitionUsageDescription": "Allow $(PRODUCT_NAME) to turn your spoken reflections into text as you talk.",
         "NSMicrophoneUsageDescription": "Allow $(PRODUCT_NAME) to hear your spoken reflections.",
+        "NSPhotoLibraryUsageDescription": "Allow Pawse & Pages to access photos you choose to attach to your reflections.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
