@@ -198,10 +198,13 @@ export default function WalkScreen() {
 
       {finished && (
         <WalkSummary
-          placeLabel={baseRoute.start.label}
+          routeName={baseRoute.name}
           minutes={Math.max(1, Math.round(((state.endedAt ?? Date.now()) - state.startedAt) / 60000))}
+          plannedMinutes={plannedMinutes}
+          walkType={walkType}
+          miles={formatMiles(distance)}
+          checkpoints={route.checkpoints.map((c, i) => ({ id: c.id, reached: i < state.reachedCount }))}
           reflections={state.entries.length}
-          onViewReflections={() => router.push("/reflect")}
           // Back to the landing page, and send the right phone back to its blank
           // page. No reset here: resetting first re-renders this screen as a fresh
           // walk during the fade (a visible flash), and GO on the landing page
