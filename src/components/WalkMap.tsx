@@ -1,8 +1,9 @@
 // src/components/WalkMap.tsx — Prince's MapLibre map + the walk on top:
-//   • planned route: brown line start → A → B → C → D
-//   • walked path: green with a brown outline
-//   • pins (design system "Map pins"): Start dot, Upcoming (brown A),
-//     Done (green A), You are here (green circle)
+//   • planned route: dark line along real walking paths (lib/walkingRoute.ts)
+//   • walked path: pale (lime) center with a dark outline
+//   • markers (design system "Checkpoint markers and route"):
+//       you are here = paw marker · done = lime A · upcoming = dark B
+//       start = small lime dot
 
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -18,9 +19,11 @@ import mapStyle from "../constants/map-style.json";
 import { colors, size, text } from "../constants/theme";
 import type { LatLng, Route } from "../config/routes";
 import { toLngLat } from "../lib/geo";
+import { Paw } from "./ui/Letters";
 
 type Props = {
   route: Route;
+  path?: LatLng[]; // walking directions; straight lines between pins if missing
   walked: LatLng[];
   reachedCount: number;
   center: LatLng;
@@ -33,8 +36,8 @@ function line(points: LatLng[]): GeoJSON.Feature<GeoJSON.LineString> {
 
 const ROUND = { "line-cap": "round", "line-join": "round" } as const;
 
-export default function WalkMap({ route, walked, reachedCount, center, current }: Props) {
-  const planned = [route.start.coordinate, ...route.checkpoints.map((c) => c.coordinate)];
+export default function WalkMap({ route, path, walked, reachedCount, center, current }: Props) {
+  const planned = path && path.length > 1 ? path : [route.start.coordinate, ...route.checkpoints.map((c) => c.coordinate)];
 
   return (
     <Map
@@ -42,17 +45,17 @@ export default function WalkMap({ route, walked, reachedCount, center, current }
       mapStyle={mapStyle as StyleSpecification}
       accessibilityLabel={`Walk map. ${reachedCount} of ${route.checkpoints.length} checkpoints reached.`}
     >
-      <Camera initialViewState={{ center: toLngLat(center), zoom: 15.5 }} />
+      <Camera initialViewState={{ center: toLngLat(center), zoom: 15.6 }} />
 
       <GeoJSONSource id="route-planned" data={line(planned)}>
         <Layer id="route-planned-line" type="line" layout={ROUND}
-          paint={{ "line-color": colors.brown, "line-width": size.routeLine }} />
+          paint={{ "line-color": colors.ink, "line-width": size.routeLine }} />
       </GeoJSONSource>
 
       {walked.length > 1 && (
         <GeoJSONSource id="route-walked" data={line(walked)}>
           <Layer id="route-walked-edge" type="line" layout={ROUND}
-            paint={{ "line-color": colors.brown, "line-width": size.walkedEdge }} />
+            paint={{ "line-color": colors.ink, "line-width": size.walkedEdge }} />
           <Layer id="route-walked-fill" type="line" layout={ROUND}
             paint={{ "line-color": colors.green, "line-width": size.walkedFill }} />
         </GeoJSONSource>
@@ -75,7 +78,9 @@ export default function WalkMap({ route, walked, reachedCount, center, current }
       })}
 
       <ViewAnnotation id="you" lngLat={toLngLat(current)} anchor="center">
-        <View style={styles.you} accessibilityLabel="You are here" />
+        <View style={styles.you} accessibilityLabel="You are here">
+          <Paw size={18} />
+        </View>
       </ViewAnnotation>
     </Map>
   );
@@ -83,16 +88,17 @@ export default function WalkMap({ route, walked, reachedCount, center, current }
 
 const P = size.mapPin;
 const S = size.startPin;
+const Y = size.pawPin;
 
 const styles = StyleSheet.create({
   pin: {
     width: P, height: P, borderRadius: P / 2, backgroundColor: colors.brown,
     alignItems: "center", justifyContent: "center",
   },
-  pinDone: { backgroundColor: colors.green, borderWidth: 1.5, borderColor: colors.ink },
-  start: { width: S, height: S, borderRadius: S / 2, backgroundColor: colors.green, borderWidth: 1.5, borderColor: colors.ink },
+  pinDone: { backgroundColor: colors.green, borderWidth: 2, borderColor: colors.ink },
+  start: { width: S, height: S, borderRadius: S / 2, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.ink },
   you: {
-    width: 30, height: 30, borderRadius: 15, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.ink,
-    shadowColor: colors.green, shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 },
+    width: Y, height: Y, borderRadius: Y / 2, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.ink,
+    alignItems: "center", justifyContent: "center",
   },
 });

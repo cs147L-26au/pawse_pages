@@ -1,9 +1,12 @@
-// src/components/ui/ChoiceCards.tsx — DRAW / SPEAK choice cards (large + small).
+// src/components/ui/ChoiceCards.tsx — DRAW / SPEAK choice cards.
+// "large" = How do you want to reflect?   "small" = Add another reflection?
+// White, 2 px brown outline, 8 corners.
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 
-import { colors, radius, space, text } from "../../constants/theme";
+import { colors, opacity, radius, space, text as baseText } from "../../constants/theme";
+import { useText } from "../../lib/textSize";
 
 type Props = {
   size?: "large" | "small";
@@ -12,7 +15,8 @@ type Props = {
 };
 
 export default function ChoiceCards({ size = "large", disabled, onPick }: Props) {
-  const h = size === "large" ? 116 : 72;
+  const text = useText();
+  const large = size === "large";
   return (
     <View style={styles.row}>
       {(["draw", "speak"] as const).map((mode) => (
@@ -25,11 +29,11 @@ export default function ChoiceCards({ size = "large", disabled, onPick }: Props)
           accessibilityState={{ disabled: !!disabled }}
           style={({ pressed }) => [
             styles.card,
-            { height: h, gap: size === "large" ? 14 : 8, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 },
+            { minHeight: large ? 144 : 92, gap: large ? 16 : 12, opacity: disabled ? opacity.disabled : pressed ? 0.85 : 1 },
           ]}
         >
-          <Ionicons name={mode === "draw" ? "pencil-outline" : "mic-outline"} size={size === "large" ? 22 : 18} color={colors.ink} />
-          <Text style={[text.buttonCompact, { color: colors.ink, fontSize: 10 }]}>{mode === "draw" ? "Draw" : "Speak"}</Text>
+          <Feather name={mode === "draw" ? "edit-2" : "mic"} size={20} color={colors.ink} />
+          <Text style={[text.overline, { fontSize: 12 }]}>{mode === "draw" ? "Draw" : "Speak"}</Text>
         </Pressable>
       ))}
     </View>
@@ -39,7 +43,7 @@ export default function ChoiceCards({ size = "large", disabled, onPick }: Props)
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: space.md },
   card: {
-    flex: 1, backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.ink,
-    borderRadius: radius.control, alignItems: "center", justifyContent: "center",
+    flex: 1, backgroundColor: colors.white, borderWidth: 2, borderColor: colors.brown,
+    borderRadius: radius.card, alignItems: "center", justifyContent: "center",
   },
 });

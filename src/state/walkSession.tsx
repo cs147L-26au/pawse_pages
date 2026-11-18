@@ -60,6 +60,7 @@ export type SyncedAction =
   | { type: "dismissIntro" }
   | { type: "arrive"; checkpointId: string; index: number }
   | { type: "chooseLetter"; letter: Letter }
+  | { type: "backToLetters" } // put the letter back and pick again
   | { type: "notNow" }
   | { type: "startReflecting" }
   | { type: "skipReflection" }
@@ -72,6 +73,7 @@ export type SyncedAction =
 type LocalAction =
   | { type: "startDraft"; mode: "draw" | "speak" }
   | { type: "updateDraft"; draft: Draft }
+  | { type: "patchDraft"; mode: Draft["mode"]; patch: Partial<Omit<Extract<Draft, { mode: "speak" }>, "mode">> }
   | { type: "undo" }
   | { type: "openOverlay"; overlay: Exclude<Overlay, null> }
   | { type: "closeOverlay" };
@@ -79,7 +81,7 @@ type LocalAction =
 export type Action = SyncedAction | LocalAction;
 
 const SYNCED = new Set<Action["type"]>([
-  "dismissIntro", "arrive", "chooseLetter", "notNow", "startReflecting",
+  "dismissIntro", "arrive", "chooseLetter", "backToLetters", "notNow", "startReflecting",
   "skipReflection", "save", "continueWalking", "endWalk", "reset",
 ]);
 
@@ -96,6 +98,10 @@ function reducer(s: WalkState, a: Action): WalkState {
       return { ...s, phase: "letters", reachedCount: Math.max(s.reachedCount, a.index + 1), activeCheckpoint: a.checkpointId, letter: null, draft: null };
     case "chooseLetter":
       return { ...s, phase: "letterOpen", letter: a.letter, collected: [...s.collected, a.letter] };
+    case "backToLetters":
+      // Only before any reflection is saved here: re-open the two letters.
+      if (s.entries.some((e) => e.checkpointId === s.activeCheckpoint)) return s;
+      return { ...s, phase: "letters", letter: null, draft: null, collected: s.collected.slice(0, -1) };
     case "notNow":
     case "skipReflection":
       return { ...s, phase: "walking", activeCheckpoint: null, letter: null, draft: null };
@@ -121,7 +127,13 @@ function reducer(s: WalkState, a: Action): WalkState {
           : { mode: "speak", recording: false, durationMs: 0, transcript: "", audioUri: null },
       };
     case "updateDraft":
+      // Ignore late updates for a draft that was already saved or discarded
+      // (e.g. the recorder reporting after SAVE), so no ghost entry reappears.
+      if (!s.draft || s.draft.mode !== a.draft.mode) return s;
       return { ...s, draft: a.draft };
+    case "patchDraft":
+      if (!s.draft || s.draft.mode !== a.mode) return s;
+      return { ...s, draft: { ...s.draft, ...a.patch } as Draft };
     case "undo": {
       const d = s.draft;
       if (!d) return s;

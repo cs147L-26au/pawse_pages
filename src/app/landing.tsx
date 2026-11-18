@@ -1,13 +1,15 @@
-// src/app/landing.tsx — the landing screen: blurred map, Settings / Pages
-// buttons, PREFERENCES, and the big GO card that starts a walk.
+// src/app/landing.tsx — the landing screen (front cover): a label-free map of
+// where you are, Settings / Pages buttons, PREFERENCES, and the big GO card.
 // Styling comes from src/constants/theme.ts.
 
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import ComingSoonPopup from "../components/ComingSoonPopup";
+import CoverMap from "../components/CoverMap";
 import { DevButton } from "../components/DevButton";
 import { HARDCODED_WALK } from "../config/routes";
 import { colors, fonts } from "../constants/theme";
@@ -22,6 +24,7 @@ export default function LandingScreen() {
   const insets = useSafeAreaInsets();
   const { dispatch } = useWalkSession();
   const [starting, setStarting] = useState(false);
+  const [comingSoon, setComingSoon] = useState<string | null>(null); // unbuilt page tapped
   const pairCode = usePairedCode(); // set from the dev menu's "Pair phones"
 
   // Fresh walk session on BOTH phones ("reset" is synced), then open the map.
@@ -72,11 +75,8 @@ export default function LandingScreen() {
   };
 
   return (
-    <ImageBackground
-      source={require("../../assets/map-blurred.png")}
-      style={styles.background}
-      resizeMode="cover"
-    >
+    <View style={styles.background}>
+      <CoverMap />
       <View
         style={[
           styles.container,
@@ -96,8 +96,9 @@ export default function LandingScreen() {
           {/* Dev-only: the header is hidden on this screen, so this is the way back. */}
           <DevButton label="Dev menu" onPress={() => router.dismissTo("/")} />
 
-          {/* TODO: open Pages */}
+          {/* TODO(sprint 2): open Pages */}
           <Pressable
+            onPress={() => setComingSoon("Your Pages")}
             style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
             accessibilityRole="button"
             accessibilityLabel="Pages"
@@ -107,8 +108,9 @@ export default function LandingScreen() {
         </View>
 
         <View style={styles.bottom}>
-          {/* TODO: open preferences */}
+          {/* TODO(sprint 2): open preferences */}
           <Pressable
+            onPress={() => setComingSoon("Preferences")}
             style={({ pressed }) => [styles.preferences, pressed && styles.pressed]}
             accessibilityRole="button"
           >
@@ -127,7 +129,8 @@ export default function LandingScreen() {
           </Pressable>
         </View>
       </View>
-    </ImageBackground>
+      {comingSoon && <ComingSoonPopup feature={comingSoon} onClose={() => setComingSoon(null)} />}
+    </View>
   );
 }
 
@@ -142,7 +145,7 @@ const shadow = {
 };
 
 const styles = StyleSheet.create({
-  background: { flex: 1 },
+  background: { flex: 1, backgroundColor: colors.cream },
   container: { flex: 1, justifyContent: "space-between" },
   topRow: {
     flexDirection: "row",

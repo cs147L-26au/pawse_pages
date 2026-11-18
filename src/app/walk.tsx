@@ -1,16 +1,20 @@
 // src/app/walk.tsx — LEFT screen of the booklet: live map + walk pop-ups.
 // Flow (Task 1): close the book → walk → Checkpoint X (pick a letter) →
 // open letter → prompt pinned while you reflect on the right page →
-// CONTINUE WALKING → … → Summary.
+// CONTINUE WALKING → … → Summary pop-up.
 // State lives in src/state/walkSession.tsx (shared with the right page).
+// Styling follows Jia's final design system (src/constants/theme.ts).
 
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HARDCODED_WALK } from "../config/routes";
+import { demoRouteAround, HARDCODED_WALK, isUnsetRoute, type LatLng } from "../config/routes";
 import { LETTERS } from "../config/letters";
-import { colors, space, text } from "../constants/theme";
+import { colors, size, space } from "../constants/theme";
+import { useText } from "../lib/textSize";
+import { useWalkingRoute } from "../lib/walkingRoute";
 import { formatMiles } from "../lib/geo";
 import { publishSignal } from "../lib/sync";
 import { useWalkTracker } from "../hooks/useWalkTracker";
@@ -22,16 +26,29 @@ import WalkSummary from "../components/WalkSummary";
 import DevPageSwitch from "../components/DevPageSwitch";
 import Button from "../components/ui/Button";
 import IconButton from "../components/ui/IconButton";
-import { Popup, PopupActions, PopupCard, TintNote } from "../components/ui/Popup";
+import { Hairline, Popup, PopupActions, PopupCard, TintNote } from "../components/ui/Popup";
 import { CollectedTag, LetterCard, PromptPin } from "../components/ui/Letters";
 import HowItWorksPopup from "../components/HowItWorksPopup";
 
 export default function WalkScreen() {
-  const { route, plannedMinutes, walkType } = HARDCODED_WALK;
+  const { route: baseRoute, plannedMinutes, walkType } = HARDCODED_WALK;
   const insets = useSafeAreaInsets();
+  const text = useText();
   const { state, dispatch } = useWalkSession();
   const activeEntries = useActiveEntries();
   const minutesLeft = useCountdown(plannedMinutes, state.startedAt);
+  const [audioOn, setAudioOn] = useState(true); // TODO(sprint 2): expo-speech directions
+
+  // Real coordinates not filled in yet → demo route around where you start.
+  const [demoStart, setDemoStart] = useState<LatLng | null>(null);
+  const unset = isUnsetRoute(baseRoute);
+  const plannedRoute = useMemo(
+    () => (unset && demoStart ? demoRouteAround(demoStart, baseRoute) : baseRoute),
+    [unset, baseRoute, demoStart],
+  );
+  // Walking directions along real paths (external API), pins snapped onto paths.
+  const walking = useWalkingRoute(unset && !demoStart ? null : plannedRoute);
+  const route = walking?.route ?? plannedRoute;
 
   const { status, current, walked, distance, skipToNext } = useWalkTracker(
     route.checkpoints,
@@ -39,8 +56,13 @@ export default function WalkScreen() {
     state.startedAt,
   );
 
+  useEffect(() => {
+    if (current && !demoStart && unset) setDemoStart(current);
+  }, [current, demoStart, unset]);
+
   const pace = walkType.toLowerCase();
   const lastId = route.checkpoints[route.checkpoints.length - 1]?.id;
+  const footerSpace = size.footerHeight + insets.bottom;
 
   // "Not now" / "Skip this reflection": back to walking, except at the LAST
   // checkpoint, where there's nothing left to walk to, so the walk finishes
@@ -51,28 +73,6 @@ export default function WalkScreen() {
         ? { type: "continueWalking", isLast: true, at: Date.now() }
         : { type },
     );
-
-  if (state.phase === "finished") {
-    const minutes = Math.max(1, Math.round(((state.endedAt ?? Date.now()) - state.startedAt) / 60000));
-    return (
-      <WalkSummary
-        pace={pace}
-        placeLabel={route.start.label}
-        minutes={minutes}
-        reflections={state.entries.length}
-        topInset={insets.top}
-        onViewReflections={() => router.push("/reflect")}
-        // Back to the landing page, and send the right phone back to its blank
-        // page. No reset here: resetting first re-renders this screen as a fresh
-        // walk during the fade (a visible flash), and GO on the landing page
-        // already resets both phones for the next walk.
-        onDone={() => {
-          publishSignal("walkClosed");
-          router.dismissTo("/landing");
-        }}
-      />
-    );
-  }
 
   if (status === "loading") {
     return (
@@ -97,32 +97,44 @@ export default function WalkScreen() {
   const cp = state.activeCheckpoint as keyof typeof LETTERS | null;
   const letters = cp ? LETTERS[cp] : null;
   const top = insets.top + space.sm;
+  const finished = state.phase === "finished";
   const showPrompt = state.phase === "reflecting" && state.letter;
+  const showTag = state.letter && (state.phase === "letterOpen" || state.phase === "reflecting");
 
   return (
     <View style={styles.screen}>
-      <WalkMap route={route} walked={walked} reachedCount={state.reachedCount} center={current} current={current} />
+      <WalkMap route={route} path={walking?.path} walked={walked} reachedCount={state.reachedCount} center={current} current={current} />
 
-      {/* Top bar: ✕ end walk · collected tag · ? help */}
-      <View style={[styles.topBar, { top }]} pointerEvents="box-none">
-        <IconButton kind="close" accessibilityLabel="End walk" onPress={() => dispatch({ type: "openOverlay", overlay: "endWalk" })} />
-        {state.letter && (state.phase === "letterOpen" || state.phase === "reflecting")
-          ? <View style={styles.tagSlot}><CollectedTag letter={state.letter} /></View>
-          : <View style={{ flex: 1 }} />}
-      </View>
-      {!state.letter && (
-        <IconButton kind="help" accessibilityLabel="How reflecting works"
-          style={[styles.help, { top: top + 64 }]}
-          onPress={() => dispatch({ type: "openOverlay", overlay: "howItWorks" })} />
+      {/* Top-left: ✕ end walk (63 at walk start, 56 in progress) + collected tag */}
+      {!finished && (
+        <View style={[styles.topBar, { top }]} pointerEvents="box-none">
+          <IconButton kind="close" large={state.phase === "intro"} accessibilityLabel="End walk"
+            onPress={() => dispatch({ type: "openOverlay", overlay: "endWalk" })} />
+          {showTag && state.letter && <CollectedTag letter={state.letter} />}
+        </View>
+      )}
+
+      {/* Top-right: audio + map help (hidden while a letter is open, as in the flow) */}
+      {!finished && !showTag && (
+        <View style={[styles.rightControls, { top }]} pointerEvents="box-none">
+          <IconButton kind="audio" on={audioOn} accessibilityLabel="Spoken directions"
+            onPress={() => setAudioOn((on) => !on)} />
+          <IconButton kind="help" accessibilityLabel="How reflecting works"
+            onPress={() => dispatch({ type: "openOverlay", overlay: "howItWorks" })} />
+        </View>
       )}
 
       {/* Prompt pinned while reflecting + CONTINUE WALKING once something is saved */}
       {showPrompt && state.letter && (
-        <View style={[styles.promptArea, { bottom: 146 + insets.bottom + space.md }]}>
+        <View style={[styles.promptArea, { bottom: footerSpace + space.lg }]}>
           <PromptPin prompt={state.letter.prompt} />
-          {activeEntries.length > 0 && (
-            <Button label="Continue walking" variant="dark" size="compact" style={{ alignSelf: "center" }}
+          {activeEntries.length > 0 ? (
+            <Button label="Continue walking" variant="dark" size="compact"
               onPress={() => dispatch({ type: "continueWalking", isLast: state.activeCheckpoint === lastId, at: Date.now() })} />
+          ) : (
+            // Nothing saved here yet: you can still trade for the other letter.
+            <Text style={[text.link, styles.mapLink]} accessibilityRole="button"
+              onPress={() => dispatch({ type: "backToLetters" })}>Pick the other letter</Text>
           )}
         </View>
       )}
@@ -137,7 +149,7 @@ export default function WalkScreen() {
         onDemoSkip={state.phase === "walking" ? skipToNext : undefined}
       />
 
-      <DevPageSwitch to="/reflect" style={{ right: space.lg, bottom: 146 + insets.bottom + space.sm }} />
+      <DevPageSwitch to="/reflect" style={{ right: space.lg, bottom: footerSpace + space.sm }} />
 
       {/* ── Pop-ups ───────────────────────────────────────────── */}
       {state.phase === "intro" && (
@@ -168,18 +180,37 @@ export default function WalkScreen() {
       {state.phase === "letterOpen" && state.letter && (
         <Popup>
           <PopupCard>
-            <Text style={[text.title, { fontSize: 22 }]}>{state.letter.title}</Text>
-            <View style={styles.rule} />
+            <Text style={text.letterTitle} accessibilityRole="header">{state.letter.title}</Text>
+            <Hairline />
             <Text style={text.body}>{state.letter.body}</Text>
-            <View style={styles.rule} />
+            <Hairline />
             <TintNote>{state.letter.prompt}</TintNote>
           </PopupCard>
           <PopupActions>
             <Button label="Continue" variant="white" size="compact" onPress={() => dispatch({ type: "startReflecting" })} />
             <Text style={[text.link, { color: colors.white }]} accessibilityRole="button"
+              onPress={() => dispatch({ type: "backToLetters" })}>‹ Back to both letters</Text>
+            <Text style={[text.link, { color: colors.white }]} accessibilityRole="button"
               onPress={() => leaveCheckpoint("skipReflection")}>Skip this reflection</Text>
           </PopupActions>
         </Popup>
+      )}
+
+      {finished && (
+        <WalkSummary
+          placeLabel={baseRoute.start.label}
+          minutes={Math.max(1, Math.round(((state.endedAt ?? Date.now()) - state.startedAt) / 60000))}
+          reflections={state.entries.length}
+          onViewReflections={() => router.push("/reflect")}
+          // Back to the landing page, and send the right phone back to its blank
+          // page. No reset here: resetting first re-renders this screen as a fresh
+          // walk during the fade (a visible flash), and GO on the landing page
+          // already resets both phones for the next walk.
+          onDone={() => {
+            publishSignal("walkClosed");
+            router.dismissTo("/landing");
+          }}
+        />
       )}
 
       {state.overlay === "endWalk" && (
@@ -191,9 +222,9 @@ export default function WalkScreen() {
             </Text>
             <TintNote>This walk can't be resumed.</TintNote>
           </PopupCard>
-          <View style={{ gap: space.sm }}>
-            <Button label="Keep walking" variant="white" size="compact" onPress={() => dispatch({ type: "closeOverlay" })} />
-            <Button label="End walk" variant="outline" size="compact" onPress={() => dispatch({ type: "endWalk", at: Date.now() })} />
+          <View style={{ gap: space.md }}>
+            <Button label="Keep walking" variant="white" size="compact" fullWidth onPress={() => dispatch({ type: "closeOverlay" })} />
+            <Button label="End walk" variant="outline" size="compact" fullWidth onPress={() => dispatch({ type: "endWalk", at: Date.now() })} />
           </View>
         </Popup>
       )}
@@ -206,9 +237,11 @@ export default function WalkScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.md, padding: space.xl, backgroundColor: colors.cream },
-  topBar: { position: "absolute", left: space.lg, right: space.lg, flexDirection: "row", alignItems: "center", gap: space.md },
-  tagSlot: { flex: 1 },
-  help: { position: "absolute", right: space.lg },
-  promptArea: { position: "absolute", left: space.lg, right: space.lg, gap: space.md },
-  rule: { height: 1, backgroundColor: colors.border },
+  topBar: { position: "absolute", left: space.lg, right: 96, flexDirection: "row", alignItems: "center", gap: space.md },
+  rightControls: { position: "absolute", right: space.lg, alignItems: "center", gap: space.md },
+  promptArea: { position: "absolute", left: space.lg, right: space.lg, gap: space.md, alignItems: "stretch" },
+  mapLink: {
+    alignSelf: "center", color: colors.white, backgroundColor: "rgba(66,53,49,0.85)",
+    paddingVertical: 6, paddingHorizontal: 12, overflow: "hidden", borderRadius: 2,
+  },
 });

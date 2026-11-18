@@ -11,7 +11,12 @@
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "edu.stanford.cs147l.au2026.pawsepages"
+      "bundleIdentifier": "edu.stanford.cs147l.au2026.pawsepages",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow $(PRODUCT_NAME) to turn your spoken reflections into text as you talk.",
+        "NSMicrophoneUsageDescription": "Allow $(PRODUCT_NAME) to hear your spoken reflections.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +26,11 @@
       "package": "edu.stanford.cs147l.au2026.pawsepages",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
     "plugins": [
@@ -48,6 +57,13 @@
         "expo-audio",
         {
           "microphonePermission": "Allow $(PRODUCT_NAME) to record your spoken reflections."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow $(PRODUCT_NAME) to hear your spoken reflections.",
+          "speechRecognitionPermission": "Allow $(PRODUCT_NAME) to turn your spoken reflections into text as you talk."
         }
       ]
     ],

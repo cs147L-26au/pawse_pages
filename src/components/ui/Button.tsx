@@ -1,13 +1,16 @@
 // src/components/ui/Button.tsx — design system buttons.
-//   variant: "dark" (SAVE) | "white" (CONTINUE, OKAY) | "rose" (UNDO) | "outline" (END WALK on dark)
+//   variant: "dark"    SAVE, CONTINUE WALKING (brown, white label)
+//            "white"   OKAY, CONTINUE, VIEW REFLECTIONS (on dark pop-ups)
+//            "rose"    UNDO (dark ink icon + label)
+//            "outline" DONE / END WALK on dark pop-ups (white outline)
 //   size:    "regular" | "compact"
-// All corners use radius.control (2 px). Disabled = 40% opacity.
+// Compact actions use radius.control (2). Disabled = 40% opacity.
 
-import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { colors, radius, text } from "../../constants/theme";
+import { colors, opacity, radius, shadow, text as baseText } from "../../constants/theme";
+import { useText } from "../../lib/textSize";
 
 type Props = {
   label: string;
@@ -16,20 +19,21 @@ type Props = {
   size?: "regular" | "compact";
   icon?: "undo";
   disabled?: boolean;
+  fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
-  children?: ReactNode;
 };
 
 const look = {
   dark: { bg: colors.brown, fg: colors.white, border: colors.brown },
-  white: { bg: colors.white, fg: colors.ink, border: colors.ink },
-  rose: { bg: colors.rose, fg: colors.white, border: colors.rose },
+  white: { bg: colors.white, fg: colors.ink, border: colors.white },
+  rose: { bg: colors.rose, fg: colors.ink, border: colors.rose },
   outline: { bg: "transparent", fg: colors.white, border: colors.white },
 } as const;
 
 export default function Button({
-  label, onPress, variant = "dark", size = "regular", icon, disabled, style,
+  label, onPress, variant = "dark", size = "regular", icon, disabled, fullWidth, style,
 }: Props) {
+  const text = useText();
   const l = look[variant];
   const compact = size === "compact";
   return (
@@ -42,16 +46,18 @@ export default function Button({
       hitSlop={compact ? 6 : 0}
       style={({ pressed }) => [
         styles.base,
+        variant === "dark" && !disabled && shadow.control,
         {
           backgroundColor: l.bg, borderColor: l.border,
-          height: compact ? 34 : 44, paddingHorizontal: compact ? 18 : 24,
-          opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
+          minHeight: compact ? 40 : 48, paddingHorizontal: compact ? 22 : 28,
+          alignSelf: fullWidth ? "stretch" : "center",
+          opacity: disabled ? opacity.disabled : pressed ? 0.85 : 1,
         },
         style,
       ]}
     >
       <View style={styles.row}>
-        {icon === "undo" && <Ionicons name="arrow-undo" size={compact ? 12 : 14} color={l.fg} />}
+        {icon === "undo" && <Ionicons name="arrow-undo-outline" size={16} color={l.fg} />}
         <Text style={[compact ? text.buttonCompact : text.button, { color: l.fg }]}>{label}</Text>
       </View>
     </Pressable>
@@ -59,6 +65,6 @@ export default function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: radius.control, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "center", gap: 6 },
+  base: { borderRadius: radius.control, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
 });

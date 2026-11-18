@@ -1,16 +1,29 @@
-// src/components/reflect/EntryCard.tsx — a saved reflection on the right page.
-// Collapsed: "ENTRY 1 · DRAWN  ✓ SAVED" + one line. Tap to expand.
+// src/components/reflect/EntryCard.tsx — design system "Collapsed saved entry card":
+// white card, soft outline, ENTRY 1 · DRAWN + ✓ SAVED, italic excerpt, chevron.
+// Tap to expand.
 
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 
-import { colors, radius, space, text } from "../../constants/theme";
+import { colors, radius, space, text as baseText } from "../../constants/theme";
+import { useText } from "../../lib/textSize";
 import type { Entry } from "../../state/walkSession";
 import { DrawingThumb } from "./DrawPad";
 import { formatClock } from "./SpeakRecorder";
 
+export function SavedBadge() {
+  const text = useText();
+  return (
+    <View style={styles.saved}>
+      <Ionicons name="checkmark-circle" size={13} color={colors.okGreen} />
+      <Text style={[text.overline, { fontSize: 10 }]}>Saved</Text>
+    </View>
+  );
+}
+
 export default function EntryCard({ entry, n }: { entry: Entry; n: number }) {
+  const text = useText();
   const [open, setOpen] = useState(false);
   const kind = entry.mode === "draw" ? "Drawn" : "Spoken";
   const line = entry.mode === "speak"
@@ -26,19 +39,16 @@ export default function EntryCard({ entry, n }: { entry: Entry; n: number }) {
       style={styles.card}
     >
       <View style={styles.head}>
-        <Text style={[text.overline, { color: colors.ink }]}>Entry {n} · {kind}</Text>
-        <View style={styles.saved}>
-          <Ionicons name="checkmark-circle" size={12} color={colors.okGreen} />
-          <Text style={[text.overline, { color: colors.okGreen }]}>Saved</Text>
-        </View>
+        <Text style={[text.overline, { fontSize: 11 }]}>Entry {n} · {kind}</Text>
+        <SavedBadge />
       </View>
       <View style={styles.body}>
         <View style={{ flex: 1 }}>
           {entry.mode === "draw"
-            ? <DrawingThumb strokes={entry.strokes ?? []} height={open ? 160 : 36} />
-            : <Text style={[text.excerpt, { lineHeight: 20 }]} numberOfLines={open ? undefined : 1}>{line}</Text>}
+            ? <DrawingThumb strokes={entry.strokes ?? []} height={open ? 180 : 40} />
+            : <Text style={text.excerpt} numberOfLines={open ? undefined : 2}>{line}</Text>}
         </View>
-        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={14} color={colors.ink} />
+        <Feather name={open ? "chevron-up" : "chevron-down"} size={14} color={colors.gray} />
       </View>
     </Pressable>
   );
@@ -46,8 +56,8 @@ export default function EntryCard({ entry, n }: { entry: Entry; n: number }) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.border, borderRadius: radius.control,
-    paddingVertical: 10, paddingHorizontal: space.md, gap: 4,
+    backgroundColor: colors.white, borderRadius: radius.control, borderWidth: 1, borderColor: colors.borderSoft,
+    paddingVertical: space.md, paddingHorizontal: space.md, gap: 6,
   },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   saved: { flexDirection: "row", alignItems: "center", gap: 4 },
