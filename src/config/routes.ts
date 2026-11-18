@@ -58,3 +58,31 @@ export const HARDCODED_WALK = {
 
 // How close (in meters) counts as arriving at a checkpoint
 export const ARRIVAL_RADIUS_M = 25;
+
+// ── Demo fallback ──────────────────────────────────────────────────────────
+// Until the real coordinates above are filled in, the walk screen places a
+// short demo route around wherever you start (each checkpoint ~80–110 m apart),
+// so pins, the route line and real GPS arrival can be tested anywhere,
+// including the iPhone Simulator (Features → Location → Custom Location).
+
+/** True while a route still has the placeholder 0,0 coordinates. */
+export function isUnsetRoute(route: Route) {
+  return [route.start.coordinate, ...route.checkpoints.map((c) => c.coordinate)]
+    .every((p) => p.latitude === 0 && p.longitude === 0);
+}
+
+/** Build a demo route that starts at `start` (offsets in meters north/east). */
+export function demoRouteAround(start: LatLng, base: Route): Route {
+  const M_PER_DEG_LAT = 111_320;
+  const mPerDegLng = M_PER_DEG_LAT * Math.cos((start.latitude * Math.PI) / 180);
+  const at = (north: number, east: number): LatLng => ({
+    latitude: start.latitude + north / M_PER_DEG_LAT,
+    longitude: start.longitude + east / mPerDegLng,
+  });
+  const offsets: [number, number][] = [[90, 10], [170, 80], [210, 180], [300, 230]];
+  return {
+    name: `${base.name} (demo)`,
+    start: { label: "Your start", coordinate: start },
+    checkpoints: base.checkpoints.map((c, i) => ({ ...c, coordinate: at(...offsets[i % offsets.length]) })),
+  };
+}

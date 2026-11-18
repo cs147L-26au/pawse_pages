@@ -1,37 +1,46 @@
-// src/components/ui/Popup.tsx — design system pop-up: brown panel, white serif
-// title, cream inner card with Source Serif text, optional green tint note,
-// then actions. Used for: close the book, checkpoint letters, opened letter,
+// src/components/ui/Popup.tsx — design system pop-up: raised brown shell
+// (12 corners, popup shadow) over a 45% brown scrim, white serif title, cream
+// inset with Source Serif copy, optional lime callout, then actions.
+// Used for: close the book, checkpoint letters, opened letter, walk summary,
 // end walk, how reflecting works.
 
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, space, text } from "../../constants/theme";
+import { colors, overlay, radius, shadow, space, text as baseText } from "../../constants/theme";
+import { useText } from "../../lib/textSize";
 
 export function Popup({ title, subtitle, children }: { title?: string; subtitle?: string; children: ReactNode }) {
+  const text = useText();
   return (
-    <View style={styles.scrim} pointerEvents="box-none">
-      <View style={styles.panel} accessibilityViewIsModal accessible={false}>
+    <View style={styles.scrim}>
+      <View style={[styles.panel, shadow.popup]} accessibilityViewIsModal>
         {title && <Text style={text.popupTitle} accessibilityRole="header">{title}</Text>}
-        {subtitle && <Text style={[text.caption, styles.subtitle]}>{subtitle}</Text>}
+        {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
         {children}
       </View>
     </View>
   );
 }
 
-/** Cream card inside a pop-up. */
+/** Cream inset inside a pop-up. */
 export function PopupCard({ children }: { children: ReactNode }) {
   return <View style={styles.card}>{children}</View>;
 }
 
-/** Green tint note ("Reflect on the right at each checkpoint."). */
+/** Lime callout ("Reflect on the right at each checkpoint.", the prompt). */
 export function TintNote({ children }: { children: string }) {
+  const text = useText();
   return (
     <View style={styles.tint}>
       <Text style={[text.body, { textAlign: "center" }]}>{children}</Text>
     </View>
   );
+}
+
+/** Hairline divider inside a pop-up inset. */
+export function Hairline() {
+  return <View style={styles.hairline} />;
 }
 
 export function PopupActions({ children }: { children: ReactNode }) {
@@ -40,17 +49,16 @@ export function PopupActions({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   scrim: {
-    position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(31,24,22,0.35)",
+    position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: overlay.walkScrim,
     alignItems: "center", justifyContent: "center", paddingHorizontal: 24,
   },
   panel: {
-    width: "100%", maxWidth: 340, backgroundColor: colors.brown, borderRadius: radius.none,
-    paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.lg, gap: space.md,
+    width: "100%", maxWidth: 354, backgroundColor: colors.brown, borderRadius: radius.popup,
+    paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20, gap: space.lg,
   },
-  subtitle: { color: colors.white, textAlign: "center", marginTop: -6 },
-  card: {
-    backgroundColor: colors.cream, borderRadius: radius.control, padding: space.md, gap: space.md,
-  },
-  tint: { backgroundColor: colors.tint, paddingVertical: 10, paddingHorizontal: space.md },
-  actions: { alignItems: "center", gap: space.md, paddingTop: space.xs },
+  subtitle: { fontFamily: baseText.caption.fontFamily, fontSize: 13, color: colors.white, textAlign: "center", marginTop: -6 },
+  card: { backgroundColor: colors.cream, padding: space.lg, gap: space.md },
+  tint: { backgroundColor: colors.green, paddingVertical: space.md, paddingHorizontal: space.lg },
+  hairline: { height: 1, backgroundColor: colors.border },
+  actions: { alignItems: "center", gap: space.lg },
 });

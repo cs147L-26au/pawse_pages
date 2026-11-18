@@ -4,13 +4,14 @@ import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import ComingSoonPopup from "../components/ComingSoonPopup";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { colors, fonts } from "../constants/theme";
 import { displayCapsOffset } from "../lib/fontMetrics";
+import { setTextSize, useTextSize, type TextSize } from "../lib/textSize";
 
 type Distance = "miles" | "km";
 type ReflectionMode = "writing" | "speaking";
-type TextSize = "small" | "medium" | "large";
 
 const TEXT_SIZE_GLYPH: Record<TextSize, number> = { small: 13, medium: 17.5, large: 22 };
 
@@ -23,10 +24,12 @@ export default function SettingsScreen() {
   const [buzzAtCheckpoints, setBuzzAtCheckpoints] = useState(true);
   const [distance, setDistance] = useState<Distance>("miles");
   const [reflectionMode, setReflectionMode] = useState<ReflectionMode>("writing");
-  const [textSize, setTextSize] = useState<TextSize>("medium");
+  const textSize = useTextSize(); // shared: changes text size across the walk + pages
+  const [comingSoon, setComingSoon] = useState<string | null>(null);
   const [keepRecordings, setKeepRecordings] = useState(true);
 
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView
       style={styles.screen}
       contentContainerStyle={[
@@ -127,6 +130,7 @@ export default function SettingsScreen() {
 
       <Pressable
         accessibilityRole="button"
+        onPress={() => setComingSoon("Deleting reflections")}
         style={({ pressed }) => [styles.deleteLink, pressed && styles.pressed]}
       >
         <Text style={styles.deleteText}>Delete all reflections...</Text>
@@ -139,6 +143,8 @@ export default function SettingsScreen() {
         <Text style={styles.doneText}>DONE</Text>
       </Pressable>
     </ScrollView>
+    {comingSoon && <ComingSoonPopup feature={comingSoon} onClose={() => setComingSoon(null)} />}
+    </View>
   );
 }
 
@@ -178,9 +184,9 @@ function ToggleRow({
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: colors.okGreen, false: colors.border }}
+        trackColor={{ true: colors.okGreen, false: colors.brown }}
         thumbColor={colors.white}
-        ios_backgroundColor={colors.border}
+        ios_backgroundColor={colors.brown}
         accessibilityLabel={title}
       />
     </View>

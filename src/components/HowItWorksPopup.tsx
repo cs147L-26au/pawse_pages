@@ -2,11 +2,13 @@
 
 import { Text } from "react-native";
 
-import { fonts, text } from "../constants/theme";
+import { fonts, text as baseText } from "../constants/theme";
+import { useText } from "../lib/textSize";
 import Button from "./ui/Button";
 import { Popup, PopupActions, PopupCard, TintNote } from "./ui/Popup";
 
 export default function HowItWorksPopup({ onClose }: { onClose: () => void }) {
+  const text = useText();
   return (
     <Popup title="How reflecting works">
       <PopupCard>
