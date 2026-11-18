@@ -20,17 +20,18 @@ export type Route = {
   checkpoints: Checkpoint[];
 };
 
-// TODO(tenzin): replace the 0s with real coordinates from Google Maps
 export const ROUTES: Record<"test" | "demo", Route> = {
   // Walk we can actually test between our dorms
   test: {
     name: "Crothers → Munger",
-    start: { label: "Crothers", coordinate: { latitude: 0, longitude: 0 } },
+    // Start at Crothers Memorial (621 Escondido Rd), end at Munger Building 2
+    // (895 Campus Dr E). About 350 m; the walking router snaps these onto paths.
+    start: { label: "Crothers", coordinate: { latitude: 37.42586, longitude: -122.16478 } },
     checkpoints: [
-      { id: "A", label: "Checkpoint A", coordinate: { latitude: 0, longitude: 0 } },
-      { id: "B", label: "Checkpoint B", coordinate: { latitude: 0, longitude: 0 } },
-      { id: "C", label: "Checkpoint C", coordinate: { latitude: 0, longitude: 0 } },
-      { id: "D", label: "Munger", coordinate: { latitude: 0, longitude: 0 } },
+      { id: "A", label: "Checkpoint A", coordinate: { latitude: 37.4251, longitude: -122.165 } },
+      { id: "B", label: "Checkpoint B", coordinate: { latitude: 37.4244, longitude: -122.1654 } },
+      { id: "C", label: "Checkpoint C", coordinate: { latitude: 37.4237, longitude: -122.1659 } },
+      { id: "D", label: "Munger", coordinate: { latitude: 37.42296, longitude: -122.16632 } },
     ],
   },
   // Walk for the Thursday demo / TAs
