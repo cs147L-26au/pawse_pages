@@ -1,24 +1,39 @@
 // src/app/preferences.tsx — Preferences (left phone), opened from Home's
-// PREFERENCES button. Stub: filled in with the bottom sheet next.
+// PREFERENCES button. The blurred cover map sits behind a bottom sheet
+// (src/components/preferences/PreferencesSheet.tsx). BACK leaves without
+// saving; SAVE stores the choices, then returns Home. Loading/saving goes
+// through src/lib/preferences.ts. The live, draggable map comes later.
 
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CoverMap from "../components/CoverMap";
-import ActionButton from "../components/ui/ActionButton";
+import PreferencesSheet from "../components/preferences/PreferencesSheet";
+import { DEFAULT_PREFERENCES, type Preferences } from "../config/preferences";
 import { colors } from "../constants/theme";
 
 export default function PreferencesScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [draft, setDraft] = useState<Preferences>(DEFAULT_PREFERENCES);
+
   return (
     <View style={styles.background}>
       <CoverMap />
-      <ActionButton label="BACK" onPress={() => router.back()} style={styles.back} />
+      <PreferencesSheet
+        value={draft}
+        onChange={setDraft}
+        onBack={() => router.back()}
+        onSave={() => router.back()}
+        saving={false}
+        bottomInset={insets.bottom}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  background: { flex: 1, backgroundColor: colors.cream, justifyContent: "flex-end", padding: 30 },
-  back: { width: 86, height: 46 },
+  background: { flex: 1, backgroundColor: colors.cream },
 });
