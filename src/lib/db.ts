@@ -1,3 +1,5 @@
+import { DEFAULT_PREFERENCES, type Preferences } from "../config/preferences";
+import { isWalkType } from "../config/walkTypes";
 import { supabase } from "./supabase";
 
 // ---------- Types ----------
@@ -263,4 +265,47 @@ export async function uploadReflectionImage(
   if (error) throw error;
 
   return supabase.storage.from("reflection-images").getPublicUrl(path).data.publicUrl;
+}
+
+// ---------- Preferences ----------
+// Table created by supabase/preferences.sql (not applied yet). Screens go
+// through src/lib/preferences.ts, which decides whether these are used.
+
+type PreferencesRow = {
+  pair_code: string;
+  ends_in_loop: boolean;
+  planned_minutes: number;
+  walk_type: string;
+  updated_at: string;
+};
+
+/** Preferences screen: the saved choices for this pair code, or null if none. */
+export async function getPreferences(pairCode: string): Promise<Preferences | null> {
+  const { data, error } = await supabase
+    .from("preferences")
+    .select()
+    .eq("pair_code", pairCode)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+  const row = data as PreferencesRow;
+  return {
+    endsInLoop: row.ends_in_loop,
+    plannedMinutes: row.planned_minutes,
+    walkType: isWalkType(row.walk_type) ? row.walk_type : DEFAULT_PREFERENCES.walkType,
+  };
+}
+
+/** Preferences screen SAVE: create or replace this pair code's row. */
+export async function savePreferences(pairCode: string, prefs: Preferences): Promise<void> {
+  const row: PreferencesRow = {
+    pair_code: pairCode,
+    ends_in_loop: prefs.endsInLoop,
+    planned_minutes: prefs.plannedMinutes,
+    walk_type: prefs.walkType,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await supabase.from("preferences").upsert(row, { onConflict: "pair_code" });
+  if (error) throw error;
 }
