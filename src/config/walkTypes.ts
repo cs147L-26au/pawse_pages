@@ -1,5 +1,6 @@
 // src/config/walkTypes.ts — the four walk types in the Preferences carousel,
 // in carousel order. Edit titles, descriptions and icons here.
+// Keep descriptions short (about 35 characters) so they fit on two lines.
 
 import type { Feather, Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
@@ -21,25 +22,25 @@ export const WALK_TYPES: readonly WalkTypeInfo[] = [
   {
     id: "Reflective",
     title: "REFLECTIVE",
-    description: "A calmer walk focused on unpacking past events",
+    description: "A calm walk to unpack past events",
     icon: { family: "Ionicons", name: "bulb-outline" },
   },
   {
     id: "Gentle",
     title: "GENTLE",
-    description: "An easy, unhurried walk with room to pause", // TODO(design): placeholder copy
+    description: "An easy walk with room to pause", // TODO(design): placeholder copy
     icon: { family: "Feather", name: "feather" },
   },
   {
     id: "Steady",
     title: "STEADY",
-    description: "A balanced pace for clearing your head", // TODO(design): placeholder copy
+    description: "A balanced pace to clear your head", // TODO(design): placeholder copy
     icon: { family: "Feather", name: "compass" },
   },
   {
     id: "Brisk",
     title: "BRISK",
-    description: "A quicker walk to get your energy moving", // TODO(design): placeholder copy
+    description: "A quicker walk to lift your energy", // TODO(design): placeholder copy
     icon: { family: "Feather", name: "wind" },
   },
 ];

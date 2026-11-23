@@ -1,5 +1,7 @@
 // src/components/preferences/TimeStepper.tsx — TOTAL TIME (ESTIMATED):
 //   [-5]  [ 15 / MIN ]  [+5]     limits and step come from MINUTES.
+// The number rolls with a spring and a slight motion blur: +5 rolls up (the
+// new number comes from below), -5 rolls down. MIN stays still.
 
 import { StyleSheet, Text, View } from "react-native";
 
@@ -7,11 +9,14 @@ import { MINUTES, stepMinutes } from "../../config/preferences";
 import { colors } from "../../constants/theme";
 import { useText } from "../../lib/textSize";
 import ActionButton from "../ui/ActionButton";
+import SpringSlots from "../ui/SpringSlots";
 
 type Props = { minutes: number; onChange: (minutes: number) => void };
 
 export default function TimeStepper({ minutes, onChange }: Props) {
   const text = useText();
+  const lineHeight = text.prefHeading.lineHeight ?? 24;
+
   return (
     <View style={styles.row}>
       <ActionButton
@@ -22,7 +27,18 @@ export default function TimeStepper({ minutes, onChange }: Props) {
         style={styles.button}
       />
       <View style={styles.value} accessible accessibilityLabel={`${minutes} minutes`} accessibilityLiveRegion="polite">
-        <Text style={[text.prefHeading, styles.center]}>{minutes}</Text>
+        <SpringSlots
+          position={minutes / MINUTES.step}
+          extent={lineHeight}
+          axis="y"
+          trail={2}
+          style={{ height: lineHeight, alignSelf: "stretch" }}
+          renderSlot={(p) => {
+            const value = p * MINUTES.step;
+            if (value < MINUTES.min || value > MINUTES.max) return null;
+            return <Text style={[text.prefHeading, styles.center]}>{value}</Text>;
+          }}
+        />
         <Text style={[text.prefHeading, styles.center]}>MIN</Text>
       </View>
       <ActionButton

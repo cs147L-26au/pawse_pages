@@ -99,6 +99,15 @@ export const size = {
   collectedTag: 48, // collected tag height
 } as const;
 
+// ── Motion (springs built in src/lib/motion.ts) ─────────────────────────
+// SwiftUI-style springs: `response` = seconds per oscillation; critically
+// damped (no bounce) unless a fast flick earns a subtle one.
+export const motion = {
+  response: 0.35, // brisk UI transitions (settle well under ~400 ms)
+  flickBounce: 0.82, // damping fraction after a fast flick (subtle overshoot)
+  flickVelocity: 1200, // px/s: faster than this counts as a flick
+} as const;
+
 // ── Shadows (black 50%; offset/blur 1/5, 1/10, 4/30) ──────────────────────
 const makeShadow = (y: number, blur: number, elevation: number): ViewStyle =>
   Platform.select<ViewStyle>({
@@ -149,6 +158,7 @@ export const text = {
     fontFamily: fonts.sansBold, fontSize: 20, lineHeight: 24, letterSpacing: 1.5,
     textTransform: "uppercase", color: colors.ink,
   },
+  cardDescription: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.ink }, // walk type card
   // Walk footer
   footerCaption: {
     fontFamily: fonts.sansBold, fontSize: 12, lineHeight: 14, letterSpacing: 1.2,

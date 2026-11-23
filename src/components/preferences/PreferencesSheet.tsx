@@ -1,16 +1,24 @@
 // src/components/preferences/PreferencesSheet.tsx — the Preferences bottom
-// sheet (design: docs/design/preferences/). Tap the chevron to collapse it to
-// just ROUTE ENDS IN LOOP?, or to expand it to every control + BACK / SAVE.
-// The screen owns the values; collapsing never loses them.
+// sheet (design: docs/design/preferences/). Tap the chevron, or drag the top
+// of the sheet, to collapse it to just ROUTE ENDS IN LOOP? or expand it to
+// every control + BACK / SAVE. The screen owns the values; collapsing never
+// loses them.
+//
+// Motion (src/lib/motion.ts): the whole sheet slides with a translateY spring
+// (critically damped; a subtle bounce only after a fast flick). It's
+// interruptible: tapping or grabbing mid-flight continues from the current
+// position and velocity. The chevron flips continuously with the slide.
+// Reduced Motion: snaps.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  LayoutAnimation, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions,
+  Animated, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions,
 } from "react-native";
 import Svg, { Polyline } from "react-native-svg";
 
 import type { Preferences } from "../../config/preferences";
 import { colors, radius, shadow, space } from "../../constants/theme";
+import { springForVelocity, useReducedMotion } from "../../lib/motion";
 import { useText } from "../../lib/textSize";
 import ActionButton from "../ui/ActionButton";
 import TimeStepper from "./TimeStepper";
@@ -25,45 +33,124 @@ type Props = {
   bottomInset: number;
 };
 
+const BODY_GAP = 36; // loop row → TOTAL TIME, when expanded
+const RUBBER_BAND = 0.3; // drag resistance past the open/closed ends
+const PROJECTION_S = 0.2; // how far a release "throws" the sheet, in seconds of velocity
+
 export default function PreferencesSheet({ value, onChange, onBack, onSave, saving, bottomInset }: Props) {
   const text = useText();
+  const reduced = useReducedMotion();
   const { height } = useWindowDimensions();
   const [expanded, setExpanded] = useState(true);
+  const [bodyHeight, setBodyHeight] = useState(0); // distance the sheet slides to collapse
   const set = (changes: Partial<Preferences>) => onChange({ ...value, ...changes });
 
-  const toggle = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setExpanded((e) => !e);
+  // 0 = expanded; bodyHeight = collapsed (body slid below the screen edge).
+  const slide = useRef(new Animated.Value(0)).current;
+
+  // Latest values for the PanResponder, which is created once.
+  const latest = useRef({ bodyHeight, reduced, expanded });
+  latest.current = { bodyHeight, reduced, expanded };
+
+  const settle = (open: boolean, velocity = 0) => {
+    setExpanded(open);
+    const toValue = open ? 0 : latest.current.bodyHeight;
+    if (latest.current.reduced) {
+      slide.stopAnimation();
+      slide.setValue(toValue);
+      return;
+    }
+    // JS-driven so it inherits the current velocity when interrupting.
+    Animated.spring(slide, { toValue, velocity, ...springForVelocity(velocity), useNativeDriver: false }).start();
   };
+  const settleRef = useRef(settle);
+  settleRef.current = settle;
+
+  // Keep the collapsed position right if the body's height changes (text size).
+  // (Reads `expanded` from the ref: collapsing itself must not cut the spring short.)
+  useEffect(() => {
+    if (!latest.current.expanded) slide.setValue(bodyHeight);
+  }, [bodyHeight, slide]);
+
+  const drag = useRef(
+    (() => {
+      let start = 0;
+      return PanResponder.create({
+        // Taps still reach the chevron and the switch; only vertical drags are taken.
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderGrant: () => {
+          slide.stopAnimation((v) => (start = v));
+        },
+        onPanResponderMove: (_, g) => {
+          const max = latest.current.bodyHeight;
+          const next = start + g.dy;
+          const banded = next < 0 ? next * RUBBER_BAND : next > max ? max + (next - max) * RUBBER_BAND : next;
+          slide.setValue(banded);
+        },
+        onPanResponderRelease: (_, g) => {
+          const velocity = g.vy * 1000; // px/ms → px/s
+          const projected = start + g.dy + velocity * PROJECTION_S;
+          settleRef.current(projected < latest.current.bodyHeight / 2, velocity);
+        },
+        onPanResponderTerminate: (_, g) => {
+          settleRef.current(start + g.dy < latest.current.bodyHeight / 2, g.vy * 1000);
+        },
+      });
+    })(),
+  ).current;
+
+  const bottomPad = Math.max(bottomInset, space.lg);
+  // Chevron points down when open and up when closed, flipping through flat as it slides.
+  const chevronFlip = slide.interpolate({
+    inputRange: [0, Math.max(bodyHeight, 1)],
+    outputRange: [1, -1],
+    extrapolate: "clamp",
+  });
 
   return (
-    <View style={styles.shadowWrap}>
+    <Animated.View style={[styles.wrap, { transform: [{ translateY: slide }] }]}>
       {/* Shadow on the view with the background: Android only draws elevation there. */}
-      <View style={[styles.sheet, shadow.card, { maxHeight: height * 0.85, paddingBottom: Math.max(bottomInset, space.lg) }]}>
-        <Pressable
-          onPress={toggle}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? "Collapse preferences" : "Expand preferences"}
-          style={styles.handle}
-        >
-          <Chevron up={!expanded} />
-        </Pressable>
+      <View style={[styles.sheet, shadow.card, { maxHeight: height * 0.85 }]}>
+        <View {...drag.panHandlers}>
+          <Pressable
+            onPress={() => settle(!expanded)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={expanded ? "Collapse preferences" : "Expand preferences"}
+            style={styles.handle}
+          >
+            <Animated.View style={{ transform: [{ scaleY: chevronFlip }] }}>
+              <Chevron />
+            </Animated.View>
+          </Pressable>
 
-        <View style={styles.loopRow}>
-          <Text style={[text.prefHeading, styles.loopLabel]}>Route ends in loop?</Text>
-          <Switch
-            value={value.endsInLoop}
-            onValueChange={(endsInLoop) => set({ endsInLoop })}
-            trackColor={{ true: colors.okGreen, false: colors.brown }}
-            thumbColor={colors.white}
-            ios_backgroundColor={colors.brown}
-            accessibilityLabel="Route ends in loop"
-          />
+          <View style={styles.loopRow}>
+            <Text style={[text.prefHeading, styles.loopLabel]}>Route ends in loop?</Text>
+            <Switch
+              value={value.endsInLoop}
+              onValueChange={(endsInLoop) => set({ endsInLoop })}
+              trackColor={{ true: colors.okGreen, false: colors.brown }}
+              thumbColor={colors.white}
+              ios_backgroundColor={colors.brown}
+              accessibilityLabel="Route ends in loop"
+            />
+          </View>
+          {/* Bottom margin when collapsed; part of the gap above TOTAL TIME when open. */}
+          <View style={{ height: bottomPad }} />
         </View>
 
-        {expanded && (
-          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} bounces={false}>
+        {/* Always rendered so it can slide; hidden from touch and VoiceOver when collapsed. */}
+        <View
+          style={styles.body}
+          onLayout={(e) => setBodyHeight(e.nativeEvent.layout.height)}
+          pointerEvents={expanded ? "auto" : "none"}
+          accessibilityElementsHidden={!expanded}
+          importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
+        >
+          <ScrollView
+            contentContainerStyle={[styles.bodyContent, { paddingTop: Math.max(0, BODY_GAP - bottomPad), paddingBottom: bottomPad }]}
+            bounces={false}
+          >
             <Text style={[text.prefHeading, styles.heading]}>Total time (estimated)</Text>
             <TimeStepper minutes={value.plannedMinutes} onChange={(plannedMinutes) => set({ plannedMinutes })} />
 
@@ -75,18 +162,18 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
               <ActionButton label="SAVE" accessibilityLabel="Save preferences" onPress={onSave} disabled={saving} style={styles.save} />
             </View>
           </ScrollView>
-        )}
+        </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
-/** The flat chevron handle: points down when open (collapse), up when closed. */
-function Chevron({ up }: { up: boolean }) {
+/** The flat chevron handle, drawn pointing down. */
+function Chevron() {
   return (
     <Svg width={38} height={8} viewBox="0 0 38 8">
       <Polyline
-        points={up ? "1,7 19,1 37,7" : "1,1 19,7 37,1"}
+        points="1,1 19,7 37,1"
         fill="none"
         stroke={colors.brown}
         strokeWidth={2}
@@ -98,7 +185,7 @@ function Chevron({ up }: { up: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  shadowWrap: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  wrap: { position: "absolute", left: 0, right: 0, bottom: 0 },
   sheet: {
     backgroundColor: colors.cream,
     borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card,
@@ -111,7 +198,7 @@ const styles = StyleSheet.create({
   },
   loopLabel: { flex: 1 },
   body: { flexShrink: 1 },
-  bodyContent: { paddingHorizontal: 30, paddingTop: 36 },
+  bodyContent: { paddingHorizontal: 30 },
   heading: { textAlign: "center", marginBottom: space.xl },
   walkTypeHeading: { marginTop: 44, marginBottom: space.md },
   actions: { flexDirection: "row", justifyContent: "space-between", marginTop: 42 },
