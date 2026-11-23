@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ComingSoonPopup from "../components/ComingSoonPopup";
 import CoverMap from "../components/CoverMap";
 import { DevButton } from "../components/DevButton";
+import ActionButton from "../components/ui/ActionButton";
 import { HARDCODED_WALK } from "../config/routes";
 import { colors, fonts } from "../constants/theme";
 import { createWalk } from "../lib/db";
@@ -108,14 +109,12 @@ export default function LandingScreen() {
         </View>
 
         <View style={styles.bottom}>
-          {/* TODO(sprint 2): open preferences */}
-          <Pressable
-            onPress={() => setComingSoon("Preferences")}
-            style={({ pressed }) => [styles.preferences, pressed && styles.pressed]}
-            accessibilityRole="button"
-          >
-            <Text style={styles.preferencesText}>PREFERENCES</Text>
-          </Pressable>
+          <ActionButton
+            label="PREFERENCES"
+            size="large"
+            onPress={() => router.push("/preferences")}
+            style={styles.preferences}
+          />
 
           <Pressable
             onPress={onGo}
@@ -163,24 +162,7 @@ const styles = StyleSheet.create({
     ...shadow,
   },
   bottom: { alignItems: "center", paddingHorizontal: 30 },
-  preferences: {
-    width: 242,
-    height: 69,
-    borderRadius: 3,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.brown,
-    marginBottom: 28,
-    ...shadow,
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-  },
-  preferencesText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 24,
-    letterSpacing: 1,
-    color: colors.white,
-  },
+  preferences: { width: 242, height: 69, marginBottom: 28 },
   goCard: {
     alignSelf: "stretch",
     height: 225,

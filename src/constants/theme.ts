@@ -71,6 +71,7 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = {
   none: 0,
   control: 2, // compact actions, Past Pages filter triggers, saved entry cards
+  action: 3, // Home PREFERENCES button and Preferences actions (-5, <, BACK, ...)
   letter: 6, // letter cards
   card: 8, // Draw/Speak choice cards
   home: 10, // Go card, document button
@@ -108,6 +109,11 @@ export const shadow = {
   control: makeShadow(1, 5, 2),
   card: makeShadow(1, 10, 4),
   popup: makeShadow(4, 30, 12),
+  // Home PREFERENCES button and Preferences actions: softer than `control`
+  action: Platform.select<ViewStyle>({
+    ios: { shadowColor: colors.black, shadowOpacity: 0.15, shadowOffset: { width: 0, height: 4 }, shadowRadius: 6 },
+    default: { elevation: 8 },
+  }) ?? {},
 } as const;
 
 // ── Text styles (Handoff.md typography table) ─────────────────────────────
@@ -134,6 +140,15 @@ export const text = {
   button: { fontFamily: fonts.sansBold, fontSize: 13, lineHeight: 16, letterSpacing: 1.2, textTransform: "uppercase" },
   buttonCompact: { fontFamily: fonts.sansBold, fontSize: 13, lineHeight: 16, letterSpacing: 1.2, textTransform: "uppercase" },
   link: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 16, textDecorationLine: "underline" },
+  // Action buttons (ActionButton): PREFERENCES on Home is `actionLarge`.
+  // No lineHeight, so labels stay centered exactly as the Home button had them.
+  action: { fontFamily: fonts.sansBold, fontSize: 20, letterSpacing: 1, color: colors.white },
+  actionLarge: { fontFamily: fonts.sansBold, fontSize: 24, letterSpacing: 1, color: colors.white },
+  // Preferences sheet headings: ROUTE ENDS IN LOOP?, TOTAL TIME, WALK TYPE, 15 MIN
+  prefHeading: {
+    fontFamily: fonts.sansBold, fontSize: 20, lineHeight: 24, letterSpacing: 1.5,
+    textTransform: "uppercase", color: colors.ink,
+  },
   // Walk footer
   footerCaption: {
     fontFamily: fonts.sansBold, fontSize: 12, lineHeight: 14, letterSpacing: 1.2,
