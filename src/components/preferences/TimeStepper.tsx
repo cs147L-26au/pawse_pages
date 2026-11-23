@@ -3,6 +3,7 @@
 // The number rolls with a spring and a slight motion blur: +5 rolls up (the
 // new number comes from below), -5 rolls down. MIN stays still.
 
+import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { MINUTES, stepMinutes } from "../../config/preferences";
@@ -13,7 +14,7 @@ import SpringSlots from "../ui/SpringSlots";
 
 type Props = { minutes: number; onChange: (minutes: number) => void };
 
-export default function TimeStepper({ minutes, onChange }: Props) {
+export default memo(function TimeStepper({ minutes, onChange }: Props) {
   const text = useText();
   const lineHeight = text.prefHeading.lineHeight ?? 24;
 
@@ -50,7 +51,7 @@ export default function TimeStepper({ minutes, onChange }: Props) {
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 40 },

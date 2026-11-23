@@ -2,11 +2,12 @@
 //   [<]  [ TITLE / icon / description ]  [>]
 //          ▬ ▬ ▬ ▬   position bars (active brown, others rose)
 // The arrows wrap around. The card's content pans the way you pressed (> slides
-// left, < slides right) on a spring, with motion blur on the icon. Rapid taps
+// left, < slides right) on a spring, with motion blur on the icon (see
+// SpringSlots for why it stays smooth). Rapid taps
 // keep flowing instead of restarting. Copy and icons come from WALK_TYPES.
 
 import { Feather, Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { WALK_TYPES, type WalkType, type WalkTypeIcon } from "../../config/walkTypes";
@@ -24,13 +25,15 @@ const n = WALK_TYPES.length;
 const wrap = (p: number) => ((p % n) + n) % n;
 const indexOf = (type: WalkType) => Math.max(0, WALK_TYPES.findIndex((t) => t.id === type));
 
-export default function WalkTypeCarousel({ value, onChange }: Props) {
+export default memo(function WalkTypeCarousel({ value, onChange }: Props) {
   const text = useText();
   // Unbounded position on the strip; the walk type is position mod 4, so
   // wrapping around keeps moving the same direction.
   const [position, setPosition] = useState(() => indexOf(value));
   const index = wrap(position);
   const current = WALK_TYPES[index];
+  const titleHeight = text.prefHeading.lineHeight ?? 24;
+  const descriptionHeight = 2 * (text.cardDescription.lineHeight ?? 19);
 
   // Follow a value set from outside (e.g. loaded preferences).
   useEffect(() => {
@@ -64,17 +67,25 @@ export default function WalkTypeCarousel({ value, onChange }: Props) {
             style={{ width: SLOT_WIDTH }}
             renderSlot={(p, ghost) => {
               const type = WALK_TYPES[wrap(p)];
-              // Trail copies blur only the icon; text keeps its layout but stays hidden.
-              const hidden = ghost ? styles.hidden : null;
+              // Fixed-height text boxes, so trail copies (icon only, no text to
+              // lay out) line their icon up exactly with the real one.
               return (
                 <View style={styles.slot}>
-                  <Text style={[text.prefHeading, styles.center, hidden]} numberOfLines={1} adjustsFontSizeToFit>
-                    {type.title}
-                  </Text>
+                  <View style={{ height: titleHeight }}>
+                    {!ghost && (
+                      <Text style={[text.prefHeading, styles.center]} numberOfLines={1} adjustsFontSizeToFit>
+                        {type.title}
+                      </Text>
+                    )}
+                  </View>
                   <Icon icon={type.icon} />
-                  <Text style={[text.cardDescription, styles.center, hidden]} numberOfLines={2} adjustsFontSizeToFit>
-                    {type.description}
-                  </Text>
+                  <View style={{ height: descriptionHeight }}>
+                    {!ghost && (
+                      <Text style={[text.cardDescription, styles.center]} numberOfLines={2} adjustsFontSizeToFit>
+                        {type.description}
+                      </Text>
+                    )}
+                  </View>
                 </View>
               );
             }}
@@ -94,12 +105,12 @@ export default function WalkTypeCarousel({ value, onChange }: Props) {
       </View>
     </View>
   );
-}
+});
 
 function Icon({ icon }: { icon: WalkTypeIcon }) {
   return icon.family === "Ionicons"
-    ? <Ionicons name={icon.name} size={64} color={colors.brown} />
-    : <Feather name={icon.name} size={56} color={colors.brown} />;
+    ? <Ionicons name={icon.name} size={64} color={colors.brown} style={styles.icon} />
+    : <Feather name={icon.name} size={56} color={colors.brown} style={styles.icon} />;
 }
 
 const styles = StyleSheet.create({
@@ -110,10 +121,10 @@ const styles = StyleSheet.create({
   },
   slot: {
     minHeight: 186, paddingHorizontal: space.md, paddingVertical: space.lg,
-    alignItems: "center", justifyContent: "space-between", gap: space.md,
+    alignItems: "stretch", justifyContent: "space-between", gap: space.md,
   },
   center: { textAlign: "center" },
-  hidden: { opacity: 0 },
+  icon: { alignSelf: "center" },
   bars: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 10 },
   bar: { width: 30, height: 3, backgroundColor: colors.rose },
   barActive: { backgroundColor: colors.brown },

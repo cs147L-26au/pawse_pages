@@ -10,7 +10,7 @@
 // position and velocity. The chevron flips continuously with the slide.
 // Reduced Motion: snaps.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions,
 } from "react-native";
@@ -43,7 +43,16 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
   const { height } = useWindowDimensions();
   const [expanded, setExpanded] = useState(true);
   const [bodyHeight, setBodyHeight] = useState(0); // distance the sheet slides to collapse
-  const set = (changes: Partial<Preferences>) => onChange({ ...value, ...changes });
+  // Stable setters (reading the latest value from a ref), so tapping one
+  // control doesn't re-render the others mid-animation.
+  const valueRef = useRef({ value, onChange });
+  valueRef.current = { value, onChange };
+  const set = useCallback((changes: Partial<Preferences>) => {
+    const { value: v, onChange: change } = valueRef.current;
+    change({ ...v, ...changes });
+  }, []);
+  const setMinutes = useCallback((plannedMinutes: number) => set({ plannedMinutes }), [set]);
+  const setWalkType = useCallback((walkType: Preferences["walkType"]) => set({ walkType }), [set]);
 
   // 0 = expanded; bodyHeight = collapsed (body slid below the screen edge).
   const slide = useRef(new Animated.Value(0)).current;
@@ -101,11 +110,10 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
 
   const bottomPad = Math.max(bottomInset, space.lg);
   // Chevron points down when open and up when closed, flipping through flat as it slides.
-  const chevronFlip = slide.interpolate({
-    inputRange: [0, Math.max(bodyHeight, 1)],
-    outputRange: [1, -1],
-    extrapolate: "clamp",
-  });
+  const chevronFlip = useMemo(
+    () => slide.interpolate({ inputRange: [0, Math.max(bodyHeight, 1)], outputRange: [1, -1], extrapolate: "clamp" }),
+    [slide, bodyHeight],
+  );
 
   return (
     <Animated.View style={[styles.wrap, { transform: [{ translateY: slide }] }]}>
@@ -152,10 +160,10 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
             bounces={false}
           >
             <Text style={[text.prefHeading, styles.heading]}>Total time (estimated)</Text>
-            <TimeStepper minutes={value.plannedMinutes} onChange={(plannedMinutes) => set({ plannedMinutes })} />
+            <TimeStepper minutes={value.plannedMinutes} onChange={setMinutes} />
 
             <Text style={[text.prefHeading, styles.heading, styles.walkTypeHeading]}>Walk type</Text>
-            <WalkTypeCarousel value={value.walkType} onChange={(walkType) => set({ walkType })} />
+            <WalkTypeCarousel value={value.walkType} onChange={setWalkType} />
 
             <View style={styles.actions}>
               <ActionButton label="BACK" accessibilityLabel="Back without saving" onPress={onBack} disabled={saving} style={styles.back} />
