@@ -40,7 +40,12 @@ export default function ActionButton({
         style,
       ]}
     >
-      {icon ?? <Text style={size === "large" ? text.actionLarge : text.action}>{label}</Text>}
+      {/* Labels follow the text-size setting but shrink to fit their fixed-size button */}
+      {icon ?? (
+        <Text style={size === "large" ? text.actionLarge : text.action} numberOfLines={1} adjustsFontSizeToFit>
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }

@@ -46,12 +46,11 @@ export default function PreferencesScreen() {
     setSaving(true);
     try {
       await storePreferences(pairCode, draft);
-      router.back();
+      router.back(); // stay "saving" so nothing can pop a second time during the fade
     } catch (e) {
       console.warn("[preferences] save failed", e);
-      Alert.alert("Couldn't save your preferences", "Check your internet connection and try again.");
-    } finally {
       setSaving(false);
+      Alert.alert("Couldn't save your preferences", "Check your internet connection and try again.");
     }
   };
 

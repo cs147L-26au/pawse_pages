@@ -34,7 +34,10 @@ export default function WalkTypeCarousel({ value, onChange }: Props) {
           accessible
           accessibilityLabel={`${current.title}, ${index + 1} of ${n}. ${current.description}`}
         >
-          <Text style={[text.prefHeading, styles.center]}>{current.title}</Text>
+          {/* One line, shrinking at large text sizes instead of splitting the word */}
+          <Text style={[text.prefHeading, styles.center]} numberOfLines={1} adjustsFontSizeToFit>
+            {current.title}
+          </Text>
           <Icon icon={current.icon} />
           <Text style={[text.body, styles.center]}>{current.description}</Text>
         </View>

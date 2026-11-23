@@ -37,8 +37,9 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
   };
 
   return (
-    <View style={[styles.shadowWrap, shadow.card]}>
-      <View style={[styles.sheet, { maxHeight: height * 0.85, paddingBottom: Math.max(bottomInset, space.lg) }]}>
+    <View style={styles.shadowWrap}>
+      {/* Shadow on the view with the background: Android only draws elevation there. */}
+      <View style={[styles.sheet, shadow.card, { maxHeight: height * 0.85, paddingBottom: Math.max(bottomInset, space.lg) }]}>
         <Pressable
           onPress={toggle}
           hitSlop={12}
@@ -70,7 +71,7 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
             <WalkTypeCarousel value={value.walkType} onChange={(walkType) => set({ walkType })} />
 
             <View style={styles.actions}>
-              <ActionButton label="BACK" accessibilityLabel="Back without saving" onPress={onBack} style={styles.back} />
+              <ActionButton label="BACK" accessibilityLabel="Back without saving" onPress={onBack} disabled={saving} style={styles.back} />
               <ActionButton label="SAVE" accessibilityLabel="Save preferences" onPress={onSave} disabled={saving} style={styles.save} />
             </View>
           </ScrollView>
