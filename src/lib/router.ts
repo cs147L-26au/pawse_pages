@@ -59,15 +59,45 @@ export function parseRouteResponse(data: unknown, waypointCount: number): Walkin
   };
 }
 
-async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`router ${res.status}`);
-  return res.json();
+/** How long to wait for the router before giving up (React Native's fetch has no timeout of its own on Android). */
+export const ROUTER_TIMEOUT_MS = 8000;
+
+async function getJson(url: string, signal?: AbortSignal, timeoutMs = ROUTER_TIMEOUT_MS): Promise<unknown> {
+  const ctrl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, timeoutMs);
+  const onAbort = () => ctrl.abort();
+  if (signal?.aborted) ctrl.abort();
+  else signal?.addEventListener("abort", onAbort);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`router ${res.status}`);
+    return await res.json();
+  } catch (e) {
+    if (timedOut && !signal?.aborted) throw new Error("router timeout");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+  }
 }
 
 /** Walking minutes from `from` to each of `to` (one `table` call). */
-export async function fetchWalkingMinutes(from: LatLng, to: LatLng[], signal?: AbortSignal): Promise<Timed[]> {
-  const data = await getJson(`${ROUTER}/table/v1/foot/${formatCoords([from, ...to])}?sources=0`, signal);
+export function fetchWalkingMinutes(from: LatLng, to: LatLng[], signal?: AbortSignal): Promise<Timed[]> {
+  return fetchWalkingMinutesWithTimeout(from, to, signal, ROUTER_TIMEOUT_MS);
+}
+
+/** Same as fetchWalkingMinutes with a chosen timeout (so tests need not wait 8 s). */
+export async function fetchWalkingMinutesWithTimeout(
+  from: LatLng,
+  to: LatLng[],
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): Promise<Timed[]> {
+  const data = await getJson(`${ROUTER}/table/v1/foot/${formatCoords([from, ...to])}?sources=0`, signal, timeoutMs);
   return parseTableResponse(data);
 }
 

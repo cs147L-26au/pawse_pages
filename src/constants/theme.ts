@@ -99,6 +99,7 @@ export const size = {
   footerHeight: 173, // walk footer reference panel
   switchW: 52, switchH: 30, switchThumb: 24,
   collectedTag: 48, // collected tag height
+  minFitHeight: 120, // least map height left for the fitted route on Preferences
   endPinW: 30, endPinH: 40, // Preferences map end pin (lime teardrop)
   snapDot: 8, // allowed end-point dots while dragging the end pin
 } as const;

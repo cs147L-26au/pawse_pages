@@ -82,8 +82,11 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
   const fitTarget = candidates ?? (end === null ? path : null);
   const fit = () => {
     if (!start || !fitTarget || fitTarget.length === 0) return;
+    const bottom = 0.35 * height;
+    const wantedTop = hintsTop + hintsHeight + size.endPinH + space.lg;
+    const top = Math.min(wantedTop, Math.max(0, height - bottom - size.minFitHeight)); // keep room at large text sizes
     cameraRef.current?.fitBounds(boundsOf([start, ...fitTarget]), {
-      padding: { top: hintsTop + hintsHeight + size.endPinH + space.lg, bottom: 0.35 * height, left: 40, right: 40 },
+      padding: { top, bottom, left: 40, right: 40 },
       duration: 600,
     });
   };

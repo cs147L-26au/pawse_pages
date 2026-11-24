@@ -71,7 +71,13 @@ export function useLoopPath(start: LatLng | null, totalMinutes: number, enabled:
       const first = await fetchWalkingPath(waypoints, signal);
       const scale = first.minutes > 0 ? loopScale(first.minutes, budget) : null;
       if (scale === null) return first.path;
-      return (await fetchWalkingPath(loopWaypoints(s, budget, scale), signal)).path;
+      try {
+        return (await fetchWalkingPath(loopWaypoints(s, budget, scale), signal)).path;
+      } catch (e) {
+        if (signal.aborted) throw e;
+        console.warn("[plan] loop rescale unavailable, keeping the first path", e);
+        return first.path;
+      }
     } catch (e) {
       if (signal.aborted) throw e;
       console.warn("[plan] loop route unavailable, using straight lines", e);
