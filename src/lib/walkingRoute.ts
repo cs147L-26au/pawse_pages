@@ -11,14 +11,7 @@
 import { useEffect, useState } from "react";
 
 import type { LatLng, Route } from "../config/routes";
-
-const ROUTER = "https://routing.openstreetmap.de/routed-foot/route/v1/foot";
-
-type OsrmResponse = {
-  code: string;
-  routes?: { geometry: { coordinates: [number, number][] }; distance: number; duration: number }[];
-  waypoints?: { location: [number, number] }[];
-};
+import { fetchWalkingPath } from "./router";
 
 export type WalkingRoute = {
   route: Route; // checkpoints snapped onto walkable paths
@@ -27,7 +20,6 @@ export type WalkingRoute = {
   source: "router" | "straight";
 };
 
-const toLatLng = ([lng, lat]: [number, number]): LatLng => ({ latitude: lat, longitude: lng });
 const straight = (route: Route): WalkingRoute => ({
   route,
   path: [route.start.coordinate, ...route.checkpoints.map((c) => c.coordinate)],
@@ -37,23 +29,15 @@ const straight = (route: Route): WalkingRoute => ({
 
 export async function fetchWalkingRoute(route: Route, signal?: AbortSignal): Promise<WalkingRoute> {
   const points = [route.start.coordinate, ...route.checkpoints.map((c) => c.coordinate)];
-  const coords = points.map((p) => `${p.longitude.toFixed(6)},${p.latitude.toFixed(6)}`).join(";");
-  const res = await fetch(`${ROUTER}/${coords}?overview=full&geometries=geojson&steps=false`, { signal });
-  if (!res.ok) throw new Error(`router ${res.status}`);
-  const data = (await res.json()) as OsrmResponse;
-  const best = data.routes?.[0];
-  if (data.code !== "Ok" || !best || !data.waypoints || data.waypoints.length !== points.length) {
-    throw new Error(`router ${data.code}`);
-  }
-  const snapped = data.waypoints.map((w) => toLatLng(w.location));
+  const { path, snapped, meters } = await fetchWalkingPath(points, signal);
   return {
     route: {
       ...route,
       start: { ...route.start, coordinate: snapped[0] },
       checkpoints: route.checkpoints.map((c, i) => ({ ...c, coordinate: snapped[i + 1] })),
     },
-    path: best.geometry.coordinates.map(toLatLng),
-    meters: best.distance,
+    path,
+    meters,
     source: "router",
   };
 }
