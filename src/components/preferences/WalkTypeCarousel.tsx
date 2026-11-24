@@ -7,7 +7,7 @@
 // keep flowing instead of restarting. Copy and icons come from WALK_TYPES.
 
 import { Feather, Ionicons } from "@expo/vector-icons";
-import { memo, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { WALK_TYPES, type WalkType, type WalkTypeIcon } from "../../config/walkTypes";
@@ -40,6 +40,32 @@ export default memo(function WalkTypeCarousel({ value, onChange }: Props) {
     if (wrap(position) !== indexOf(value)) setPosition(indexOf(value));
   }, [value, position]);
 
+  // Stable, so SpringSlots' memoized slots only re-render when one enters.
+  const renderSlot = useCallback((p: number, ghost: boolean) => {
+    const type = WALK_TYPES[wrap(p)];
+    // Fixed-height text boxes, so trail copies (icon only, no text to
+    // lay out) line their icon up exactly with the real one.
+    return (
+      <View style={styles.slot}>
+        <View style={{ height: titleHeight }}>
+          {!ghost && (
+            <Text style={[text.prefHeading, styles.center]} numberOfLines={1} adjustsFontSizeToFit>
+              {type.title}
+            </Text>
+          )}
+        </View>
+        <Icon icon={type.icon} />
+        <View style={{ height: descriptionHeight }}>
+          {!ghost && (
+            <Text style={[text.cardDescription, styles.center]} numberOfLines={2} adjustsFontSizeToFit>
+              {type.description}
+            </Text>
+          )}
+        </View>
+      </View>
+    );
+  }, [text, titleHeight, descriptionHeight]);
+
   const go = (delta: -1 | 1) => {
     const next = position + delta;
     setPosition(next);
@@ -65,30 +91,7 @@ export default memo(function WalkTypeCarousel({ value, onChange }: Props) {
             extent={SLOT_WIDTH}
             axis="x"
             style={{ width: SLOT_WIDTH }}
-            renderSlot={(p, ghost) => {
-              const type = WALK_TYPES[wrap(p)];
-              // Fixed-height text boxes, so trail copies (icon only, no text to
-              // lay out) line their icon up exactly with the real one.
-              return (
-                <View style={styles.slot}>
-                  <View style={{ height: titleHeight }}>
-                    {!ghost && (
-                      <Text style={[text.prefHeading, styles.center]} numberOfLines={1} adjustsFontSizeToFit>
-                        {type.title}
-                      </Text>
-                    )}
-                  </View>
-                  <Icon icon={type.icon} />
-                  <View style={{ height: descriptionHeight }}>
-                    {!ghost && (
-                      <Text style={[text.cardDescription, styles.center]} numberOfLines={2} adjustsFontSizeToFit>
-                        {type.description}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              );
-            }}
+            renderSlot={renderSlot}
           />
         </View>
         <ActionButton

@@ -8,15 +8,17 @@
 // or up), so the next slot enters from the right / bottom.
 // Motion blur: faint copies of the strip trail behind it, strongest at the
 // start of a move and fading as it settles. The geometry is in px, capped at
-// MIN's tuning (lib/motionBlur.ts), so wide strips don't show ghost copies. renderSlot(p, true) draws a trail
-// copy: keep it cheap (e.g. icon only, with spacers holding the layout).
+// MIN's tuning (lib/motionBlur.ts), so wide strips don't show ghost copies.
+// renderSlot(p, true) draws a trail copy: keep it cheap (e.g. icon only, with
+// spacers holding the layout).
 // Reduced Motion: snaps, no blur.
 //
 // Performance: the springs run on the native UI thread, and only whole
 // strips move (1 + `trail`), whose animated nodes are built once. Slots
-// inside a strip are placed statically, so a tap just re-renders children.
+// inside a strip are placed statically and memoized, so a tap re-renders only
+// the slot that enters each strip. Callers must keep `renderSlot` stable.
 
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { spring, springAt, useReducedMotion } from "../../lib/motion";
@@ -27,6 +29,10 @@ type Props = {
   /** Slot size along the axis, in px: how far one step moves. */
   extent: number;
   axis: "x" | "y";
+  /**
+   * Must be referentially stable (wrap in useCallback): slots are memoized on
+   * it, so a new function each render re-renders every slot on every tap.
+   */
   renderSlot: (position: number, ghost: boolean) => ReactNode;
   /** Number of motion-blur trail copies (0 = none). */
   trail?: number;
@@ -35,6 +41,23 @@ type Props = {
 
 const WINDOW = 2; // slots rendered on each side, so fast repeated taps stay filled
 const SPRING = spring();
+
+// One slot, positioned statically. Re-renders only when its own props change,
+// so a tap re-renders just the slot entering the window.
+const Slot = memo(function Slot({ p, ghost, extent, axis, renderSlot }: {
+  p: number;
+  ghost: boolean;
+  extent: number;
+  axis: "x" | "y";
+  renderSlot: Props["renderSlot"];
+}) {
+  const at = p * extent;
+  return (
+    <View style={[styles.slot, axis === "x" ? { left: at, width: extent } : { top: at, height: extent }]}>
+      {renderSlot(p, ghost)}
+    </View>
+  );
+});
 
 export default function SpringSlots({ position, extent, axis, renderSlot, trail = 2, style }: Props) {
   const reduced = useReducedMotion();
@@ -80,12 +103,7 @@ export default function SpringSlots({ position, extent, axis, renderSlot, trail 
   const strip = (ghost: boolean) => {
     const slots = [];
     for (let p = position - WINDOW; p <= position + WINDOW; p++) {
-      const at = p * extent;
-      slots.push(
-        <View key={p} style={[styles.slot, axis === "x" ? { left: at, width: extent } : { top: at, height: extent }]}>
-          {renderSlot(p, ghost)}
-        </View>,
-      );
+      slots.push(<Slot key={p} p={p} ghost={ghost} extent={extent} axis={axis} renderSlot={renderSlot} />);
     }
     return slots;
   };

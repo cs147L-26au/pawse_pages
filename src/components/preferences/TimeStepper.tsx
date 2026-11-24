@@ -3,7 +3,7 @@
 // The number rolls with a spring and a slight motion blur: +5 rolls up (the
 // new number comes from below), -5 rolls down. MIN stays still.
 
-import { memo } from "react";
+import { memo, useCallback } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { MINUTES, stepMinutes } from "../../config/preferences";
@@ -17,6 +17,12 @@ type Props = { minutes: number; onChange: (minutes: number) => void };
 export default memo(function TimeStepper({ minutes, onChange }: Props) {
   const text = useText();
   const lineHeight = text.prefHeading.lineHeight ?? 24;
+  // Stable, so SpringSlots' memoized slots only re-render when one enters.
+  const renderSlot = useCallback((p: number) => {
+    const value = p * MINUTES.step;
+    if (value < MINUTES.min || value > MINUTES.max) return null;
+    return <Text style={[text.prefHeading, styles.center]}>{value}</Text>;
+  }, [text]);
 
   return (
     <View style={styles.row}>
@@ -34,11 +40,7 @@ export default memo(function TimeStepper({ minutes, onChange }: Props) {
           axis="y"
           trail={2}
           style={{ height: lineHeight, alignSelf: "stretch" }}
-          renderSlot={(p) => {
-            const value = p * MINUTES.step;
-            if (value < MINUTES.min || value > MINUTES.max) return null;
-            return <Text style={[text.prefHeading, styles.center]}>{value}</Text>;
-          }}
+          renderSlot={renderSlot}
         />
         <Text style={[text.prefHeading, styles.center]}>MIN</Text>
       </View>
