@@ -1,6 +1,6 @@
 // src/components/preferences/PreferencesSheet.tsx — the Preferences bottom
 // sheet (design: docs/design/preferences/). Tap the chevron, or drag the top
-// of the sheet, to collapse it to just ROUTE ENDS IN LOOP? or expand it to
+// of the sheet, to collapse it to just LOOP ROUTE? or expand it to
 // every control + BACK / SAVE. The screen owns the values; collapsing never
 // loses them.
 //
@@ -133,14 +133,14 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
           </Pressable>
 
           <View style={styles.loopRow}>
-            <Text style={[text.prefHeading, styles.loopLabel]}>Route ends in loop?</Text>
+            <Text style={[text.prefHeading, styles.loopLabel]}>Loop route?</Text>
             <Switch
               value={value.endsInLoop}
               onValueChange={(endsInLoop) => set({ endsInLoop })}
               trackColor={{ true: colors.okGreen, false: colors.brown }}
               thumbColor={colors.white}
               ios_backgroundColor={colors.brown}
-              accessibilityLabel="Route ends in loop"
+              accessibilityLabel="Loop route"
             />
           </View>
           {/* Bottom margin when collapsed; part of the gap above TOTAL TIME when open. */}

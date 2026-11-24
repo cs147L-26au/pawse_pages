@@ -73,7 +73,7 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
   const draggingRef = useRef(false);
   const pendingFit = useRef(false);
   const [hintsHeight, setHintsHeight] = useState(0); // measured, so the fitted route clears the instructions
-  const hintsTop = insets.top + 100;
+  const hintsTop = insets.top + space.lg;
 
   // Fit the allowed points (loop off) or the loop route (loop on). Runs only
   // when that value (or the instructions' height) changes; a change that
@@ -174,8 +174,9 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
         ) : (
           <>
             <Text style={text.mapHint}>PINCH/ZOOM TO MOVE AROUND</Text>
+            <Text style={text.mapHint}>{'TOGGLE OFF "LOOP ROUTE?" TO'}</Text>
             <Text style={text.mapHint}>
-              TOGGLE OFF 'ROUTE ENDS IN LOOP' AND DRAG <EndPin size={22} /> TO CHANGE END
+              DRAG AND MOVE <EndPin size={22} /> TO CHANGE END LOCATION
             </Text>
           </>
         )}

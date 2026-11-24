@@ -50,7 +50,7 @@ export const overlay = {
   tutorialScrim: "rgba(0,0,0,0.7)", // Customize tutorial
   whiteVeil: "rgba(255,255,255,0.65)",
   pawRing: "rgba(222,236,182,0.7)",
-  mapScrim: "rgba(46,37,35,0.45)", // ink 45%: dims the Preferences map under the route and markers
+  mapScrim: "rgba(46,37,35,0.65)", // ink 65%: dims the Preferences map under the route and markers
   snapDot: "rgba(255,255,255,0.7)", // allowed end points while dragging the end pin
 } as const;
 
@@ -158,7 +158,7 @@ export const text = {
   // No lineHeight, so labels stay centered exactly as the Home button had them.
   action: { fontFamily: fonts.sansBold, fontSize: 20, letterSpacing: 1, color: colors.white },
   actionLarge: { fontFamily: fonts.sansBold, fontSize: 24, letterSpacing: 1, color: colors.white },
-  // Preferences sheet headings: ROUTE ENDS IN LOOP?, TOTAL TIME, WALK TYPE, 15 MIN
+  // Preferences sheet headings: LOOP ROUTE?, TOTAL TIME, WALK TYPE, 15 MIN
   prefHeading: {
     fontFamily: fonts.sansBold, fontSize: 20, lineHeight: 24, letterSpacing: 1.5,
     textTransform: "uppercase", color: colors.ink,
