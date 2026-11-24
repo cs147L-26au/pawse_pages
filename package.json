@@ -11,7 +11,8 @@
     "start:dev:tunnel": "expo start --dev-client --tunnel",
     "ios": "expo start --go --ios",
     "android": "expo start --go --android",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@expo-google-fonts/dm-serif-display": "^0.4.2",
@@ -39,6 +40,7 @@
     "react-native-svg": "15.16.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.5",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
