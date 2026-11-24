@@ -276,6 +276,8 @@ type PreferencesRow = {
   ends_in_loop: boolean;
   planned_minutes: number;
   walk_type: string;
+  end_lat: number | null;
+  end_lng: number | null;
   updated_at: string;
 };
 
@@ -294,6 +296,10 @@ export async function getPreferences(pairCode: string): Promise<Preferences | nu
     endsInLoop: row.ends_in_loop,
     plannedMinutes: row.planned_minutes,
     walkType: isWalkType(row.walk_type) ? row.walk_type : DEFAULT_PREFERENCES.walkType,
+    end:
+      typeof row.end_lat === "number" && typeof row.end_lng === "number"
+        ? { latitude: row.end_lat, longitude: row.end_lng }
+        : null,
   };
 }
 
@@ -304,6 +310,8 @@ export async function savePreferences(pairCode: string, prefs: Preferences): Pro
     ends_in_loop: prefs.endsInLoop,
     planned_minutes: prefs.plannedMinutes,
     walk_type: prefs.walkType,
+    end_lat: prefs.end?.latitude ?? null,
+    end_lng: prefs.end?.longitude ?? null,
     updated_at: new Date().toISOString(),
   };
   const { error } = await supabase.from("preferences").upsert(row, { onConflict: "pair_code" });
