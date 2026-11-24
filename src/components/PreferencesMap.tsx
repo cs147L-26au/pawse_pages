@@ -101,7 +101,8 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
         flight.current = { from: to, to, v0: 0, startedAt: 0 };
         return;
       }
-      const cfg = spring();
+      // Unit-scale rest thresholds: this value runs 0-1, not pixels.
+      const cfg = { ...spring(), restDisplacementThreshold: 0.001, restSpeedThreshold: 0.001 };
       const f = flight.current;
       const now = Date.now();
       const { position: from, velocity } = springAt(cfg, f.from, f.to, f.v0, (now - f.startedAt) / 1000);
@@ -166,6 +167,7 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
             <Layer id="pref-scrim-fill" type="fill" paint={{
               "fill-color": overlay.mapScrim,
               "fill-opacity": hintsShown ? 1 : 0,
+              // Fixed 250 ms: the one exception to the spring rule, since MapLibre paint can't spring.
               "fill-opacity-transition": { duration: reduced ? 0 : 250, delay: 0 },
             }} />
           </GeoJSONSource>

@@ -62,8 +62,8 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
   const slide = useRef(new Animated.Value(0)).current;
 
   // Latest values for the PanResponder, which is created once.
-  const latest = useRef({ bodyHeight, reduced, expanded });
-  latest.current = { bodyHeight, reduced, expanded };
+  const latest = useRef({ bodyHeight, reduced, expanded, footerHeight });
+  latest.current = { bodyHeight, reduced, expanded, footerHeight };
 
   const settle = (open: boolean, velocity = 0) => {
     setExpanded(open);
@@ -97,7 +97,8 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
         onPanResponderMove: (_, g) => {
           const max = latest.current.bodyHeight;
           const next = start + g.dy;
-          const banded = next < 0 ? next * RUBBER_BAND : next > max ? max + (next - max) * RUBBER_BAND : next;
+          // Upward band stops at the footer's height so no map shows between sheet and footer.
+          const banded = next < 0 ? Math.max(next * RUBBER_BAND, -latest.current.footerHeight) : next > max ? max + (next - max) * RUBBER_BAND : next;
           slide.setValue(banded);
         },
         onPanResponderRelease: (_, g) => {
@@ -121,66 +122,66 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
 
   return (
     <>
-    <Animated.View style={[styles.wrap, { transform: [{ translateY: slide }] }]}>
-      {/* Shadow on the view with the background: Android only draws elevation there. */}
-      <View style={[styles.sheet, shadow.card, { maxHeight: height - maxTop - space.lg, paddingBottom: footerHeight }]}>
-        <View {...drag.panHandlers}>
-          <Pressable
-            onPress={() => settle(!expanded)}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={expanded ? "Collapse preferences" : "Expand preferences"}
-            style={styles.handle}
-          >
-            <Animated.View style={{ transform: [{ scaleY: chevronFlip }] }}>
-              <Chevron />
-            </Animated.View>
-          </Pressable>
+      <Animated.View style={[styles.wrap, { transform: [{ translateY: slide }] }]}>
+        {/* Shadow on the view with the background: Android only draws elevation there. */}
+        <View style={[styles.sheet, shadow.card, { maxHeight: height - maxTop - space.lg, paddingBottom: footerHeight }]}>
+          <View {...drag.panHandlers}>
+            <Pressable
+              onPress={() => settle(!expanded)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={expanded ? "Collapse preferences" : "Expand preferences"}
+              style={styles.handle}
+            >
+              <Animated.View style={{ transform: [{ scaleY: chevronFlip }] }}>
+                <Chevron />
+              </Animated.View>
+            </Pressable>
 
-          <View style={styles.loopRow}>
-            <Text style={[text.prefHeading, styles.loopLabel]}>Loop route?</Text>
-            <Switch
-              value={value.endsInLoop}
-              onValueChange={(endsInLoop) => set({ endsInLoop })}
-              trackColor={{ true: colors.okGreen, false: colors.brown }}
-              thumbColor={colors.white}
-              ios_backgroundColor={colors.brown}
-              accessibilityLabel="Loop route"
-            />
+            <View style={styles.loopRow}>
+              <Text style={[text.prefHeading, styles.loopLabel]}>Loop route?</Text>
+              <Switch
+                value={value.endsInLoop}
+                onValueChange={(endsInLoop) => set({ endsInLoop })}
+                trackColor={{ true: colors.okGreen, false: colors.brown }}
+                thumbColor={colors.white}
+                ios_backgroundColor={colors.brown}
+                accessibilityLabel="Loop route"
+              />
+            </View>
+          </View>
+
+          {/* Always rendered so it can slide; hidden from touch and VoiceOver when collapsed. */}
+          <View
+            style={styles.body}
+            onLayout={(e) => setBodyHeight(e.nativeEvent.layout.height)}
+            pointerEvents={expanded ? "auto" : "none"}
+            accessibilityElementsHidden={!expanded}
+            importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
+          >
+            <ScrollView
+              contentContainerStyle={[styles.bodyContent, { paddingTop: BODY_GAP }]}
+              bounces={false}
+            >
+              <Text style={[text.prefHeading, styles.heading]}>Total time (estimated)</Text>
+              <TimeStepper minutes={value.plannedMinutes} onChange={setMinutes} />
+
+              <Text style={[text.prefHeading, styles.heading, styles.walkTypeHeading]}>Walk type</Text>
+              <WalkTypeCarousel value={value.walkType} onChange={setWalkType} />
+            </ScrollView>
           </View>
         </View>
-
-        {/* Always rendered so it can slide; hidden from touch and VoiceOver when collapsed. */}
-        <View
-          style={styles.body}
-          onLayout={(e) => setBodyHeight(e.nativeEvent.layout.height)}
-          pointerEvents={expanded ? "auto" : "none"}
-          accessibilityElementsHidden={!expanded}
-          importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
-        >
-          <ScrollView
-            contentContainerStyle={[styles.bodyContent, { paddingTop: BODY_GAP }]}
-            bounces={false}
-          >
-            <Text style={[text.prefHeading, styles.heading]}>Total time (estimated)</Text>
-            <TimeStepper minutes={value.plannedMinutes} onChange={setMinutes} />
-
-            <Text style={[text.prefHeading, styles.heading, styles.walkTypeHeading]}>Walk type</Text>
-            <WalkTypeCarousel value={value.walkType} onChange={setWalkType} />
-          </ScrollView>
+      </Animated.View>
+      {/* Pinned footer, drawn over the sheet so it stays put as the sheet slides. */}
+      <View
+        style={[styles.footer, { paddingBottom: bottomPad }]}
+        onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
+      >
+        <View style={styles.actions}>
+          <ActionButton label="BACK" accessibilityLabel="Back without saving" onPress={onBack} disabled={saving} style={styles.back} />
+          <ActionButton label="SAVE" accessibilityLabel="Save preferences" onPress={onSave} disabled={saving} style={styles.save} />
         </View>
       </View>
-    </Animated.View>
-    {/* Pinned footer, drawn over the sheet so it stays put as the sheet slides. */}
-    <View
-      style={[styles.footer, { paddingBottom: bottomPad }]}
-      onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
-    >
-      <View style={styles.actions}>
-        <ActionButton label="BACK" accessibilityLabel="Back without saving" onPress={onBack} disabled={saving} style={styles.back} />
-        <ActionButton label="SAVE" accessibilityLabel="Save preferences" onPress={onSave} disabled={saving} style={styles.save} />
-      </View>
-    </View>
     </>
   );
 }
