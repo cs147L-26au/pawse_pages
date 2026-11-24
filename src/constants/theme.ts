@@ -50,7 +50,7 @@ export const overlay = {
   tutorialScrim: "rgba(0,0,0,0.7)", // Customize tutorial
   whiteVeil: "rgba(255,255,255,0.65)",
   pawRing: "rgba(222,236,182,0.7)",
-  mapScrim: "rgba(46,37,35,0.65)", // ink 65%: dims the Preferences map under the route and markers
+  mapScrim: "rgba(46,37,35,0.78)", // ink 78%: dims the Preferences map under the route and markers
   snapDot: "rgba(255,255,255,0.7)", // allowed end points while dragging the end pin
 } as const;
 
@@ -101,6 +101,7 @@ export const size = {
   collectedTag: 48, // collected tag height
   minFitHeight: 120, // least map height left for the fitted route on Preferences
   endPinW: 30, endPinH: 40, // Preferences map end pin (lime teardrop)
+  hintPin: 22, // inline end pin in the map instructions; keep ≤ text.mapHint lineHeight at Small (23)
   snapDot: 8, // allowed end-point dots while dragging the end pin
 } as const;
 
@@ -165,7 +166,7 @@ export const text = {
   },
   // Preferences map instructions (PINCH/ZOOM TO MOVE AROUND, ...)
   mapHint: {
-    fontFamily: fonts.sansBold, fontSize: 20, letterSpacing: 1,
+    fontFamily: fonts.sansBold, fontSize: 20, lineHeight: 26, letterSpacing: 1,
     textTransform: "uppercase", textAlign: "center", color: colors.white,
   },
   cardDescription: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.ink }, // walk type card
