@@ -72,14 +72,18 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
   const [drops, setDrops] = useState(0); // remounts the pin after each drop, so it lands on the snapped point
   const draggingRef = useRef(false);
   const pendingFit = useRef(false);
+  const [hintsHeight, setHintsHeight] = useState(0); // measured, so the fitted route clears the instructions
+  const hintsTop = insets.top + 100;
 
   // Fit the allowed points (loop off) or the loop route (loop on). Runs only
-  // when that value changes; a result that lands mid-drag waits for the drop.
+  // when that value (or the instructions' height) changes; a change that
+  // lands mid-drag waits for the drop. The top padding clears the
+  // instructions plus a pin's height, since the north-most point is the top.
   const fitTarget = candidates ?? (end === null ? path : null);
   const fit = () => {
     if (!start || !fitTarget || fitTarget.length === 0) return;
     cameraRef.current?.fitBounds(boundsOf([start, ...fitTarget]), {
-      padding: { top: 170, bottom: 0.35 * height, left: 40, right: 40 },
+      padding: { top: hintsTop + hintsHeight + size.endPinH + space.lg, bottom: 0.35 * height, left: 40, right: 40 },
       duration: 600,
     });
   };
@@ -87,7 +91,7 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
     if (draggingRef.current) pendingFit.current = true;
     else fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitTarget, start]);
+  }, [fitTarget, start, hintsHeight]);
 
   const showRoute = start && path && path.length > 1;
   const showDots = dragging && candidates && candidates.length > 0;
@@ -157,7 +161,11 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
         </Map>
       )}
 
-      <View style={[styles.hints, { top: insets.top + 100 }]} pointerEvents="none">
+      <View
+        style={[styles.hints, { top: hintsTop }]}
+        pointerEvents="none"
+        onLayout={(e) => setHintsHeight(Math.ceil(e.nativeEvent.layout.height))}
+      >
         {locationDenied ? (
           <Text style={text.mapHint}>TURN ON LOCATION TO CHOOSE AN END POINT</Text>
         ) : (
