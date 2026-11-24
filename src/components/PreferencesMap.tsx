@@ -8,8 +8,8 @@
 // Nothing here asks the router: a drag changes no input until the pin is
 // dropped (onDropEnd). Shows the blurred placeholder until the position is known.
 
-import { useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Camera,
@@ -25,7 +25,9 @@ import mapStyle from "../constants/map-style.json";
 import { colors, overlay, size, space } from "../constants/theme";
 import type { LatLng } from "../config/routes";
 import { toLngLat } from "../lib/geo";
+import { spring, springAt, useReducedMotion } from "../lib/motion";
 import { useText } from "../lib/textSize";
+import IconButton from "./ui/IconButton";
 import { EndPin, PawMarker } from "./ui/MapMarkers";
 
 type Props = {
@@ -75,6 +77,40 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
   const [hintsHeight, setHintsHeight] = useState(0); // measured, so the fitted route clears the instructions
   const hintsTop = insets.top + space.lg;
 
+  // Instructions + dimming: any map touch hides them, "?" brings them back.
+  // `shown` (1 = visible) is a native-driven spring; an interrupted fade hands
+  // its current velocity to the next one via springAt().
+  const reduced = useReducedMotion();
+  const [hintsShown, setHintsShown] = useState(true);
+  const hintsShownRef = useRef(true);
+  const shown = useRef(new Animated.Value(1)).current;
+  const hiddenOpacity = useMemo(() => Animated.subtract(1, shown), [shown]);
+  const flight = useRef({ from: 1, to: 1, v0: 0, startedAt: 0 });
+  const setHints = useCallback(
+    (next: boolean) => {
+      hintsShownRef.current = next;
+      setHintsShown(next);
+      const to = next ? 1 : 0;
+      if (reduced) {
+        shown.stopAnimation();
+        shown.setValue(to);
+        flight.current = { from: to, to, v0: 0, startedAt: 0 };
+        return;
+      }
+      const cfg = spring();
+      const f = flight.current;
+      const now = Date.now();
+      const { position: from, velocity } = springAt(cfg, f.from, f.to, f.v0, (now - f.startedAt) / 1000);
+      flight.current = { from, to, v0: velocity, startedAt: now };
+      Animated.spring(shown, { toValue: to, velocity, ...cfg, useNativeDriver: true }).start();
+    },
+    [reduced, shown],
+  );
+  const hideHints = useCallback(() => {
+    if (hintsShownRef.current) setHints(false);
+  }, [setHints]);
+  const showHints = useCallback(() => setHints(true), [setHints]);
+
   // Fit the allowed points (loop off) or the loop route (loop on). Runs only
   // when that value (or the instructions' height) changes; a change that
   // lands mid-drag waits for the drop. The top padding clears the
@@ -113,12 +149,21 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
           logo={false}
           compass={false}
           accessibilityLabel="Map of your walk"
+          onPress={hideHints}
+          onLongPress={hideHints}
+          onRegionWillChange={(e) => {
+            if (e.nativeEvent.userInteraction) hideHints();
+          }}
         >
           <Camera ref={cameraRef} initialViewState={{ center: toLngLat(start), zoom: 15.4 }} />
 
           {/* Always mounted, in this order, so the layers stack scrim < route < dots. */}
           <GeoJSONSource id="pref-scrim" data={WORLD}>
-            <Layer id="pref-scrim-fill" type="fill" paint={{ "fill-color": overlay.mapScrim }} />
+            <Layer id="pref-scrim-fill" type="fill" paint={{
+              "fill-color": overlay.mapScrim,
+              "fill-opacity": hintsShown ? 1 : 0,
+              "fill-opacity-transition": { duration: reduced ? 0 : 250, delay: 0 },
+            }} />
           </GeoJSONSource>
           <GeoJSONSource id="pref-route" data={showRoute ? line(path) : EMPTY}>
             <Layer id="pref-route-line" type="line" layout={ROUND}
@@ -141,6 +186,7 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
               anchor="bottom"
               draggable
               onDragStart={() => {
+                hideHints();
                 draggingRef.current = true;
                 setDragging(true);
               }}
@@ -164,9 +210,11 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
         </Map>
       )}
 
-      <View
-        style={[styles.hints, { top: hintsTop }]}
+      <Animated.View
+        style={[styles.hints, { top: hintsTop, opacity: shown }]}
         pointerEvents="none"
+        accessibilityElementsHidden={!hintsShown}
+        importantForAccessibility={hintsShown ? "auto" : "no-hide-descendants"}
         onLayout={(e) => setHintsHeight(Math.ceil(e.nativeEvent.layout.height))}
       >
         {locationDenied ? (
@@ -180,11 +228,23 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
             </Text>
           </>
         )}
-      </View>
+      </Animated.View>
+
+      {start && (
+        <Animated.View
+          style={[styles.help, { top: insets.top + space.sm, right: space.lg, opacity: hiddenOpacity }]}
+          pointerEvents={hintsShown ? "none" : "box-none"}
+          accessibilityElementsHidden={hintsShown}
+          importantForAccessibility={hintsShown ? "no-hide-descendants" : "auto"}
+        >
+          <IconButton kind="help" accessibilityLabel="Show map instructions" onPress={showHints} />
+        </Animated.View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   hints: { position: "absolute", left: space.xl, right: space.xl, gap: space.xs },
+  help: { position: "absolute" },
 });
