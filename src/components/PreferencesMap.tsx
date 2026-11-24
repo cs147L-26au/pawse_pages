@@ -37,6 +37,7 @@ type Props = {
   end: LatLng | null; // the end pin; null when the loop is on
   candidates: LatLng[] | null; // allowed end points; null when the loop is on
   onDropEnd: (dropped: LatLng) => void;
+  onHintsBottom?: (y: number) => void; // screen y of the instructions' bottom edge
 };
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -65,7 +66,7 @@ function boundsOf(points: LatLng[]): [number, number, number, number] {
   return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
 }
 
-export default function PreferencesMap({ start, locationDenied, path, end, candidates, onDropEnd }: Props) {
+export default function PreferencesMap({ start, locationDenied, path, end, candidates, onDropEnd, onHintsBottom }: Props) {
   const text = useText();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -76,6 +77,9 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
   const pendingFit = useRef(false);
   const [hintsHeight, setHintsHeight] = useState(0); // measured, so the fitted route clears the instructions
   const hintsTop = insets.top + space.lg;
+  useEffect(() => {
+    onHintsBottom?.(hintsTop + hintsHeight);
+  }, [onHintsBottom, hintsTop, hintsHeight]);
 
   // Instructions + dimming: any map touch hides them, "?" brings them back.
   // `shown` (1 = visible) is a native-driven spring; an interrupted fade hands

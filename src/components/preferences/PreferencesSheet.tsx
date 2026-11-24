@@ -1,8 +1,10 @@
 // src/components/preferences/PreferencesSheet.tsx — the Preferences bottom
 // sheet (design: docs/design/preferences/). Tap the chevron, or drag the top
 // of the sheet, to collapse it to just LOOP ROUTE? or expand it to
-// every control + BACK / SAVE. The screen owns the values; collapsing never
-// loses them.
+// every control. BACK / SAVE sit in a footer pinned to the screen bottom, so
+// they show in both states. The expanded sheet's top stops below the map
+// instructions (maxTop); the body scrolls if it doesn't fit. The screen owns
+// the values; collapsing never loses them.
 //
 // Motion (src/lib/motion.ts): the whole sheet slides with a translateY spring
 // (critically damped; a subtle bounce only after a fast flick). It's
@@ -31,18 +33,20 @@ type Props = {
   onSave: () => void;
   saving: boolean;
   bottomInset: number;
+  maxTop: number; // screen y the sheet's top edge may not go above
 };
 
 const BODY_GAP = 36; // loop row → TOTAL TIME, when expanded
 const RUBBER_BAND = 0.3; // drag resistance past the open/closed ends
 const PROJECTION_S = 0.2; // how far a release "throws" the sheet, in seconds of velocity
 
-export default function PreferencesSheet({ value, onChange, onBack, onSave, saving, bottomInset }: Props) {
+export default function PreferencesSheet({ value, onChange, onBack, onSave, saving, bottomInset, maxTop }: Props) {
   const text = useText();
   const reduced = useReducedMotion();
   const { height } = useWindowDimensions();
   const [expanded, setExpanded] = useState(true);
   const [bodyHeight, setBodyHeight] = useState(0); // distance the sheet slides to collapse
+  const [footerHeight, setFooterHeight] = useState(0);
   // Stable setters (reading the latest value from a ref), so tapping one
   // control doesn't re-render the others mid-animation.
   const valueRef = useRef({ value, onChange });
@@ -116,9 +120,10 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
   );
 
   return (
+    <>
     <Animated.View style={[styles.wrap, { transform: [{ translateY: slide }] }]}>
       {/* Shadow on the view with the background: Android only draws elevation there. */}
-      <View style={[styles.sheet, shadow.card, { maxHeight: height * 0.85 }]}>
+      <View style={[styles.sheet, shadow.card, { maxHeight: height - maxTop - space.lg, paddingBottom: footerHeight }]}>
         <View {...drag.panHandlers}>
           <Pressable
             onPress={() => settle(!expanded)}
@@ -143,8 +148,6 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
               accessibilityLabel="Loop route"
             />
           </View>
-          {/* Bottom margin when collapsed; part of the gap above TOTAL TIME when open. */}
-          <View style={{ height: bottomPad }} />
         </View>
 
         {/* Always rendered so it can slide; hidden from touch and VoiceOver when collapsed. */}
@@ -156,7 +159,7 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
           importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
         >
           <ScrollView
-            contentContainerStyle={[styles.bodyContent, { paddingTop: Math.max(0, BODY_GAP - bottomPad), paddingBottom: bottomPad }]}
+            contentContainerStyle={[styles.bodyContent, { paddingTop: BODY_GAP }]}
             bounces={false}
           >
             <Text style={[text.prefHeading, styles.heading]}>Total time (estimated)</Text>
@@ -164,15 +167,21 @@ export default function PreferencesSheet({ value, onChange, onBack, onSave, savi
 
             <Text style={[text.prefHeading, styles.heading, styles.walkTypeHeading]}>Walk type</Text>
             <WalkTypeCarousel value={value.walkType} onChange={setWalkType} />
-
-            <View style={styles.actions}>
-              <ActionButton label="BACK" accessibilityLabel="Back without saving" onPress={onBack} disabled={saving} style={styles.back} />
-              <ActionButton label="SAVE" accessibilityLabel="Save preferences" onPress={onSave} disabled={saving} style={styles.save} />
-            </View>
           </ScrollView>
         </View>
       </View>
     </Animated.View>
+    {/* Pinned footer, drawn over the sheet so it stays put as the sheet slides. */}
+    <View
+      style={[styles.footer, { paddingBottom: bottomPad }]}
+      onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
+    >
+      <View style={styles.actions}>
+        <ActionButton label="BACK" accessibilityLabel="Back without saving" onPress={onBack} disabled={saving} style={styles.back} />
+        <ActionButton label="SAVE" accessibilityLabel="Save preferences" onPress={onSave} disabled={saving} style={styles.save} />
+      </View>
+    </View>
+    </>
   );
 }
 
@@ -209,7 +218,11 @@ const styles = StyleSheet.create({
   bodyContent: { paddingHorizontal: 30 },
   heading: { textAlign: "center", marginBottom: space.xl },
   walkTypeHeading: { marginTop: 44, marginBottom: space.md },
-  actions: { flexDirection: "row", justifyContent: "space-between", marginTop: 42 },
+  footer: {
+    position: "absolute", left: 0, right: 0, bottom: 0,
+    backgroundColor: colors.cream, paddingHorizontal: 30, paddingTop: space.xl,
+  },
+  actions: { flexDirection: "row", justifyContent: "space-between" },
   back: { width: 86, height: 46 },
   save: { width: 82, height: 46 },
 });

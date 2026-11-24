@@ -35,6 +35,7 @@ export default function PreferencesScreen() {
   const [draft, setDraft] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [loaded, setLoaded] = useState(false); // sheet waits, so a late load can't overwrite edits
   const [saving, setSaving] = useState(false);
+  const [hintsBottom, setHintsBottom] = useState(0); // map instructions' bottom edge; the sheet stops below it
 
   const { position, status } = useCurrentPosition();
   const candidates = useEndCandidates(position, draft.plannedMinutes, !draft.endsInLoop);
@@ -92,6 +93,7 @@ export default function PreferencesScreen() {
         end={draft.endsInLoop ? null : draft.end}
         candidates={candidates}
         onDropEnd={onDropEnd}
+        onHintsBottom={setHintsBottom}
       />
       {loaded ? (
         <PreferencesSheet
@@ -101,6 +103,7 @@ export default function PreferencesScreen() {
           onSave={onSave}
           saving={saving}
           bottomInset={insets.bottom}
+          maxTop={hintsBottom}
         />
       ) : (
         <ActivityIndicator size="large" color={colors.brown} style={styles.loading} />
