@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // src/lib/routePlanning.test.ts — tests for the Preferences route-planning math
 import { test } from "node:test";
 import assert from "node:assert/strict";
