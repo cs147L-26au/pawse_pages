@@ -7,14 +7,14 @@
 // keep flowing instead of restarting. Copy and icons come from WALK_TYPES.
 
 import { Feather, Ionicons } from "@expo/vector-icons";
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { WALK_TYPES, type WalkType, type WalkTypeIcon } from "../../config/walkTypes";
 import { colors, radius, space } from "../../constants/theme";
 import { useText } from "../../lib/textSize";
 import ActionButton from "../ui/ActionButton";
-import SpringSlots from "../ui/SpringSlots";
+import SpringSlots, { type SlotProps } from "../ui/SpringSlots";
 
 type Props = { value: WalkType; onChange: (type: WalkType) => void };
 
@@ -32,39 +32,11 @@ export default memo(function WalkTypeCarousel({ value, onChange }: Props) {
   const [position, setPosition] = useState(() => indexOf(value));
   const index = wrap(position);
   const current = WALK_TYPES[index];
-  const titleHeight = text.prefHeading.lineHeight ?? 24;
-  const descriptionHeight = 2 * (text.cardDescription.lineHeight ?? 19);
 
   // Follow a value set from outside (e.g. loaded preferences).
   useEffect(() => {
     if (wrap(position) !== indexOf(value)) setPosition(indexOf(value));
   }, [value, position]);
-
-  // Stable, so SpringSlots' memoized slots only re-render when one enters.
-  const renderSlot = useCallback((p: number, ghost: boolean) => {
-    const type = WALK_TYPES[wrap(p)];
-    // Fixed-height text boxes, so trail copies (icon only, no text to
-    // lay out) line their icon up exactly with the real one.
-    return (
-      <View style={styles.slot}>
-        <View style={{ height: titleHeight }}>
-          {!ghost && (
-            <Text style={[text.prefHeading, styles.center]} numberOfLines={1} adjustsFontSizeToFit>
-              {type.title}
-            </Text>
-          )}
-        </View>
-        <Icon icon={type.icon} />
-        <View style={{ height: descriptionHeight }}>
-          {!ghost && (
-            <Text style={[text.cardDescription, styles.center]} numberOfLines={2} adjustsFontSizeToFit>
-              {type.description}
-            </Text>
-          )}
-        </View>
-      </View>
-    );
-  }, [text, titleHeight, descriptionHeight]);
 
   const go = (delta: -1 | 1) => {
     const next = position + delta;
@@ -91,7 +63,7 @@ export default memo(function WalkTypeCarousel({ value, onChange }: Props) {
             extent={SLOT_WIDTH}
             axis="x"
             style={{ width: SLOT_WIDTH }}
-            renderSlot={renderSlot}
+            Slot={WalkTypeSlot}
           />
         </View>
         <ActionButton
@@ -109,6 +81,32 @@ export default memo(function WalkTypeCarousel({ value, onChange }: Props) {
     </View>
   );
 });
+
+// One walk type's card content. Fixed-height text boxes, so trail copies
+// (icon only, no text to lay out) line their icon up exactly with the real one.
+function WalkTypeSlot({ p, ghost }: SlotProps) {
+  const text = useText();
+  const type = WALK_TYPES[wrap(p)];
+  return (
+    <View style={styles.slot}>
+      <View style={{ height: text.prefHeading.lineHeight }}>
+        {!ghost && (
+          <Text style={[text.prefHeading, styles.center]} numberOfLines={1} adjustsFontSizeToFit>
+            {type.title}
+          </Text>
+        )}
+      </View>
+      <Icon icon={type.icon} />
+      <View style={{ height: 2 * text.cardDescription.lineHeight }}>
+        {!ghost && (
+          <Text style={[text.cardDescription, styles.center]} numberOfLines={2} adjustsFontSizeToFit>
+            {type.description}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
 
 function Icon({ icon }: { icon: WalkTypeIcon }) {
   return icon.family === "Ionicons"

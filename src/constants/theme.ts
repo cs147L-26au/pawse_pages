@@ -45,13 +45,19 @@ export const colors = {
   black: "#000000",
 } as const;
 
+/** A "#RRGGBB" colour at opacity a, as "rgba(r,g,b,a)". */
+export function alpha(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 export const overlay = {
   walkScrim: "rgba(30,26,25,0.45)", // Task 1 pop-ups over the map
   tutorialScrim: "rgba(0,0,0,0.7)", // Customize tutorial
   whiteVeil: "rgba(255,255,255,0.65)",
   pawRing: "rgba(222,236,182,0.7)",
-  mapScrim: "rgba(46,37,35,0.78)", // ink 78%: dims the Preferences map under the route and markers
-  snapDot: "rgba(255,255,255,0.7)", // allowed end points while dragging the end pin
+  mapScrim: alpha(colors.ink, 0.78), // dims the Preferences map under the route and markers
+  snapDot: alpha(colors.brown, 0.7), // allowed end points while dragging the end pin (shown on the undimmed map)
 } as const;
 
 export const opacity = { disabled: 0.4, dimmed: 0.5 } as const;
@@ -101,7 +107,7 @@ export const size = {
   collectedTag: 48, // collected tag height
   minFitHeight: 120, // least map height left for the fitted route on Preferences
   endPinW: 30, endPinH: 40, // Preferences map end pin (lime teardrop)
-  hintPin: 22, // inline end pin in the map instructions; keep ≤ text.mapHint lineHeight at Small (23)
+  hintPin: 22, // inline end pin in the map instructions (shrinks to fit the line at Small text)
   snapDot: 8, // allowed end-point dots while dragging the end pin
 } as const;
 

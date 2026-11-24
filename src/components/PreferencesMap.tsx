@@ -230,7 +230,7 @@ export default function PreferencesMap({ start, locationDenied, path, end, candi
             <Text style={text.mapHint}>PINCH/ZOOM TO MOVE AROUND</Text>
             <Text style={text.mapHint}>{'TOGGLE OFF "LOOP ROUTE?" TO'}</Text>
             <Text style={text.mapHint}>
-              DRAG AND MOVE <EndPin size={size.hintPin} /> TO CHANGE END LOCATION
+              DRAG AND MOVE <EndPin size={Math.min(size.hintPin, text.mapHint.lineHeight)} /> TO CHANGE END LOCATION
             </Text>
           </>
         )}
