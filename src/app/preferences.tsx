@@ -1,20 +1,30 @@
 // src/app/preferences.tsx — Preferences (left phone), opened from Home's
-// PREFERENCES button. The blurred cover map sits behind a bottom sheet
-// (src/components/preferences/PreferencesSheet.tsx). BACK leaves without
-// saving; SAVE stores the choices, then returns Home. Loading/saving goes
-// through src/lib/preferences.ts. The live, draggable map comes later.
+// PREFERENCES button. A live map of the planned walk (src/components/
+// PreferencesMap.tsx: paw, route, and a draggable end pin when the route
+// doesn't loop) sits behind a bottom sheet (src/components/preferences/
+// PreferencesSheet.tsx). Routes come from src/hooks/usePlannedRoute.ts; the
+// end pin snaps to the allowed points (snapEnd). BACK leaves without saving;
+// SAVE stores the choices, then returns Home. Loading/saving goes through
+// src/lib/preferences.ts.
 
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import CoverMap from "../components/CoverMap";
+import PreferencesMap from "../components/PreferencesMap";
 import PreferencesSheet from "../components/preferences/PreferencesSheet";
 import { DEFAULT_PREFERENCES, type Preferences } from "../config/preferences";
+import type { LatLng } from "../config/routes";
 import { colors } from "../constants/theme";
+import { useCurrentPosition } from "../hooks/useCurrentPosition";
+import { useEndCandidates, useLoopPath, useWalkPath } from "../hooks/usePlannedRoute";
 import { getSyncCode } from "../lib/pairing";
 import { loadPreferences, storePreferences } from "../lib/preferences";
+import { snapEnd } from "../lib/routePlanning";
+
+const samePoint = (a: LatLng | null, b: LatLng | null) =>
+  a === b || (!!a && !!b && a.latitude === b.latitude && a.longitude === b.longitude);
 
 export default function PreferencesScreen() {
   const router = useRouter();
@@ -25,6 +35,11 @@ export default function PreferencesScreen() {
   const [draft, setDraft] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [loaded, setLoaded] = useState(false); // sheet waits, so a late load can't overwrite edits
   const [saving, setSaving] = useState(false);
+
+  const { position, status } = useCurrentPosition();
+  const candidates = useEndCandidates(position, draft.plannedMinutes, !draft.endsInLoop);
+  const loopPath = useLoopPath(position, draft.plannedMinutes, draft.endsInLoop);
+  const oneWay = useWalkPath(!draft.endsInLoop && position && draft.end ? [position, draft.end] : null);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +56,20 @@ export default function PreferencesScreen() {
     };
   }, [pairCode]);
 
+  // New allowed points (budget/start changed, loop turned off, saved end from
+  // elsewhere): move the end to the nearest one, or toward north if none yet.
+  // Skipped while the loop is on or there's no location, so the saved end stays.
+  useEffect(() => {
+    if (!loaded || !candidates || !position) return;
+    setDraft((d) => {
+      const next = snapEnd(d.end, candidates, position);
+      return next && !samePoint(next, d.end) ? { ...d, end: next } : d;
+    });
+  }, [loaded, candidates, position]);
+
+  const onDropEnd = (p: LatLng) =>
+    setDraft((d) => ({ ...d, end: snapEnd(p, candidates ?? [], position!) ?? d.end }));
+
   const onSave = async () => {
     if (saving) return;
     setSaving(true);
@@ -56,7 +85,14 @@ export default function PreferencesScreen() {
 
   return (
     <View style={styles.background}>
-      <CoverMap />
+      <PreferencesMap
+        start={position}
+        locationDenied={status === "denied"}
+        path={draft.endsInLoop ? loopPath : oneWay}
+        end={draft.endsInLoop ? null : draft.end}
+        candidates={candidates}
+        onDropEnd={onDropEnd}
+      />
       {loaded ? (
         <PreferencesSheet
           value={draft}

@@ -50,6 +50,8 @@ export const overlay = {
   tutorialScrim: "rgba(0,0,0,0.7)", // Customize tutorial
   whiteVeil: "rgba(255,255,255,0.65)",
   pawRing: "rgba(222,236,182,0.7)",
+  mapScrim: "rgba(46,37,35,0.45)", // ink 45%: dims the Preferences map under the route and markers
+  snapDot: "rgba(255,255,255,0.7)", // allowed end points while dragging the end pin
 } as const;
 
 export const opacity = { disabled: 0.4, dimmed: 0.5 } as const;
@@ -97,6 +99,8 @@ export const size = {
   footerHeight: 173, // walk footer reference panel
   switchW: 52, switchH: 30, switchThumb: 24,
   collectedTag: 48, // collected tag height
+  endPinW: 30, endPinH: 40, // Preferences map end pin (lime teardrop)
+  snapDot: 8, // allowed end-point dots while dragging the end pin
 } as const;
 
 // ── Motion (springs built in src/lib/motion.ts) ─────────────────────────
@@ -157,6 +161,11 @@ export const text = {
   prefHeading: {
     fontFamily: fonts.sansBold, fontSize: 20, lineHeight: 24, letterSpacing: 1.5,
     textTransform: "uppercase", color: colors.ink,
+  },
+  // Preferences map instructions (PINCH/ZOOM TO MOVE AROUND, ...)
+  mapHint: {
+    fontFamily: fonts.sansBold, fontSize: 20, letterSpacing: 1,
+    textTransform: "uppercase", textAlign: "center", color: colors.white,
   },
   cardDescription: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.ink }, // walk type card
   // Walk footer

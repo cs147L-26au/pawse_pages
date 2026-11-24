@@ -19,7 +19,7 @@ import mapStyle from "../constants/map-style.json";
 import { colors, size, text } from "../constants/theme";
 import type { LatLng, Route } from "../config/routes";
 import { toLngLat } from "../lib/geo";
-import { Paw } from "./ui/Letters";
+import { PawMarker } from "./ui/MapMarkers";
 
 type Props = {
   route: Route;
@@ -78,9 +78,7 @@ export default function WalkMap({ route, path, walked, reachedCount, center, cur
       })}
 
       <ViewAnnotation id="you" lngLat={toLngLat(current)} anchor="center">
-        <View style={styles.you} accessibilityLabel="You are here">
-          <Paw size={18} />
-        </View>
+        <PawMarker />
       </ViewAnnotation>
     </Map>
   );
@@ -88,7 +86,6 @@ export default function WalkMap({ route, path, walked, reachedCount, center, cur
 
 const P = size.mapPin;
 const S = size.startPin;
-const Y = size.pawPin;
 
 const styles = StyleSheet.create({
   pin: {
@@ -97,8 +94,4 @@ const styles = StyleSheet.create({
   },
   pinDone: { backgroundColor: colors.green, borderWidth: 2, borderColor: colors.ink },
   start: { width: S, height: S, borderRadius: S / 2, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.ink },
-  you: {
-    width: Y, height: Y, borderRadius: Y / 2, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.ink,
-    alignItems: "center", justifyContent: "center",
-  },
 });

@@ -1,0 +1,178 @@
+// src/components/PreferencesMap.tsx — the Preferences screen's live map: the
+// walk the current choices would produce. Pan and pinch-zoom only (no rotate
+// or pitch), dimmed by an ink scrim that sits under the route and markers.
+//   • paw: where you are (the walk start; not movable)
+//   • route: the loop, or start → end along walking paths
+//   • end pin (loop off only): drag it; while dragging the allowed end points
+//     show as dots, and on release the parent snaps it to the nearest one.
+// Nothing here asks the router: a drag changes no input until the pin is
+// dropped (onDropEnd). Shows the blurred placeholder until the position is known.
+
+import { useEffect, useRef, useState } from "react";
+import { Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  Camera,
+  GeoJSONSource,
+  Layer,
+  Map,
+  ViewAnnotation,
+  type CameraRef,
+  type StyleSpecification,
+} from "@maplibre/maplibre-react-native";
+
+import mapStyle from "../constants/map-style.json";
+import { colors, overlay, size, space } from "../constants/theme";
+import type { LatLng } from "../config/routes";
+import { toLngLat } from "../lib/geo";
+import { useText } from "../lib/textSize";
+import { EndPin, PawMarker } from "./ui/MapMarkers";
+
+type Props = {
+  start: LatLng | null; // the paw; null until (or unless) location is known
+  locationDenied: boolean;
+  path: LatLng[] | null; // the route to draw
+  end: LatLng | null; // the end pin; null when the loop is on
+  candidates: LatLng[] | null; // allowed end points; null when the loop is on
+  onDropEnd: (dropped: LatLng) => void;
+};
+
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+
+// Covers the whole Web Mercator world, so the scrim dims every style layer below it.
+const WORLD: GeoJSON.Feature<GeoJSON.Polygon> = {
+  type: "Feature",
+  properties: {},
+  geometry: { type: "Polygon", coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]] },
+};
+
+const ROUND = { "line-cap": "round", "line-join": "round" } as const;
+
+function line(points: LatLng[]): GeoJSON.Feature<GeoJSON.LineString> {
+  return { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: points.map(toLngLat) } };
+}
+
+function dots(points: LatLng[]): GeoJSON.Feature<GeoJSON.MultiPoint> {
+  return { type: "Feature", properties: {}, geometry: { type: "MultiPoint", coordinates: points.map(toLngLat) } };
+}
+
+/** [west, south, east, north] around `points`. */
+function boundsOf(points: LatLng[]): [number, number, number, number] {
+  const lngs = points.map((p) => p.longitude);
+  const lats = points.map((p) => p.latitude);
+  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+}
+
+export default function PreferencesMap({ start, locationDenied, path, end, candidates, onDropEnd }: Props) {
+  const text = useText();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const cameraRef = useRef<CameraRef>(null);
+  const [dragging, setDragging] = useState(false);
+  const [drops, setDrops] = useState(0); // remounts the pin after each drop, so it lands on the snapped point
+  const draggingRef = useRef(false);
+  const pendingFit = useRef(false);
+
+  // Fit the allowed points (loop off) or the loop route (loop on). Runs only
+  // when that value changes; a result that lands mid-drag waits for the drop.
+  const fitTarget = candidates ?? (end === null ? path : null);
+  const fit = () => {
+    if (!start || !fitTarget || fitTarget.length === 0) return;
+    cameraRef.current?.fitBounds(boundsOf([start, ...fitTarget]), {
+      padding: { top: 170, bottom: 0.35 * height, left: 40, right: 40 },
+      duration: 600,
+    });
+  };
+  useEffect(() => {
+    if (draggingRef.current) pendingFit.current = true;
+    else fit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitTarget, start]);
+
+  const showRoute = start && path && path.length > 1;
+  const showDots = dragging && candidates && candidates.length > 0;
+
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Image source={require("../../assets/map-blurred.png")} style={StyleSheet.absoluteFill} resizeMode="cover"
+        accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+      {start && (
+        <Map
+          style={StyleSheet.absoluteFill}
+          mapStyle={mapStyle as StyleSpecification}
+          touchRotate={false}
+          touchPitch={false}
+          attribution={false}
+          logo={false}
+          compass={false}
+          accessibilityLabel="Map of your walk"
+        >
+          <Camera ref={cameraRef} initialViewState={{ center: toLngLat(start), zoom: 15.4 }} />
+
+          {/* Always mounted, in this order, so the layers stack scrim < route < dots. */}
+          <GeoJSONSource id="pref-scrim" data={WORLD}>
+            <Layer id="pref-scrim-fill" type="fill" paint={{ "fill-color": overlay.mapScrim }} />
+          </GeoJSONSource>
+          <GeoJSONSource id="pref-route" data={showRoute ? line(path) : EMPTY}>
+            <Layer id="pref-route-line" type="line" layout={ROUND}
+              paint={{ "line-color": colors.ink, "line-width": size.routeLine }} />
+          </GeoJSONSource>
+          <GeoJSONSource id="pref-snap" data={showDots ? dots(candidates) : EMPTY}>
+            <Layer id="pref-snap-dots" type="circle"
+              paint={{ "circle-color": overlay.snapDot, "circle-radius": size.snapDot / 2 }} />
+          </GeoJSONSource>
+
+          <ViewAnnotation id="pref-start" lngLat={toLngLat(start)} anchor="center">
+            <PawMarker />
+          </ViewAnnotation>
+
+          {end && (
+            <ViewAnnotation
+              key={"end-" + drops}
+              id={"pref-end-" + drops}
+              lngLat={toLngLat(end)}
+              anchor="bottom"
+              draggable
+              onDragStart={() => {
+                draggingRef.current = true;
+                setDragging(true);
+              }}
+              onDragEnd={(e) => {
+                draggingRef.current = false;
+                setDragging(false);
+                setDrops((n) => n + 1);
+                const [longitude, latitude] = e.nativeEvent.lngLat;
+                onDropEnd({ latitude, longitude });
+                if (pendingFit.current) {
+                  pendingFit.current = false;
+                  fit();
+                }
+              }}
+            >
+              <View accessibilityLabel="Walk end point. Drag to change.">
+                <EndPin />
+              </View>
+            </ViewAnnotation>
+          )}
+        </Map>
+      )}
+
+      <View style={[styles.hints, { top: insets.top + 100 }]} pointerEvents="none">
+        {locationDenied ? (
+          <Text style={text.mapHint}>TURN ON LOCATION TO CHOOSE AN END POINT</Text>
+        ) : (
+          <>
+            <Text style={text.mapHint}>PINCH/ZOOM TO MOVE AROUND</Text>
+            <Text style={text.mapHint}>
+              TOGGLE OFF 'ROUTE ENDS IN LOOP' AND DRAG <EndPin size={22} /> TO CHANGE END
+            </Text>
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  hints: { position: "absolute", left: space.xl, right: space.xl, gap: space.xs },
+});
