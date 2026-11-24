@@ -31,6 +31,9 @@ export default function PreferencesScreen() {
   const insets = useSafeAreaInsets();
   // Preferences are kept per pair code. An unpaired left phone uses its own
   // session code, so its preferences only last until a full app reload.
+  // TODO(supabase): once saved to Supabase, that session code's row is left
+  // behind after a reload, and a later pairing that draws the same 4 digits
+  // loads it (checklist item 4 in src/lib/preferences.ts).
   const [pairCode] = useState(getSyncCode);
   const [draft, setDraft] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [loaded, setLoaded] = useState(false); // sheet waits, so a late load can't overwrite edits
@@ -38,10 +41,22 @@ export default function PreferencesScreen() {
   const [hintsBottom, setHintsBottom] = useState(0); // map instructions' bottom edge; the sheet stops below it
 
   const { position, status } = useCurrentPosition();
+  // TODO(supabase): these run with DEFAULT_PREFERENCES while the load is in
+  // flight, so each open fetches routes for 15 min first, then refetches for
+  // the saved time. With in-memory storage the load is instant, so it doesn't
+  // show. Over the network it will: pass `loaded &&` into each `enabled` /
+  // `points` argument.
   const candidates = useEndCandidates(position, draft.plannedMinutes, !draft.endsInLoop);
   const loopPath = useLoopPath(position, draft.plannedMinutes, draft.endsInLoop);
   const oneWay = useWalkPath(!draft.endsInLoop && position && draft.end ? [position, draft.end] : null);
 
+  // TODO(supabase): two things to handle once this goes over the network:
+  //  - supabase-js has no request timeout, so a stalled connection leaves the
+  //    spinner up forever. Race the load against a timeout (~8 s, like
+  //    ROUTER_TIMEOUT_MS) and fall back to the defaults.
+  //  - If the load fails, the sheet shows the defaults, and SAVE then
+  //    overwrites the real saved row with them. Track that the load failed,
+  //    and either retry it or warn before SAVE.
   useEffect(() => {
     let cancelled = false;
     loadPreferences(pairCode)

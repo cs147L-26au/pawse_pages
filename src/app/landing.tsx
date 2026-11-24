@@ -50,6 +50,13 @@ export default function LandingScreen() {
 
   // GO: create the walk in Supabase (tagged with the pair code, which is what
   // tells the paired right phone to open its reflect page), then open the walk.
+  // TODO(supabase): when preferences replace HARDCODED_WALK here (checklist
+  // item 5 in src/lib/preferences.ts), load them with loadPreferences and
+  // re-check the saved `end` before creating the walk. The phone may have moved
+  // since SAVE, so the end can be out of reach for plannedMinutes now. Rebuild
+  // candidates from the current position (walkingBudget / reachablePoints in
+  // src/lib/routePlanning.ts) and snapEnd to the nearest one. A null `end`
+  // means a loop.
   const startWalk = async (code: string | null) => {
     if (starting) return;
     setStarting(true);

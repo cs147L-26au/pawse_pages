@@ -270,6 +270,9 @@ export async function uploadReflectionImage(
 // ---------- Preferences ----------
 // Table created by supabase/preferences.sql (not applied yet). Screens go
 // through src/lib/preferences.ts, which decides whether these are used.
+// TODO(supabase): PreferencesRow is written by hand. Check it against the
+// real table (Table Editor) once it exists: names, types, nullability. A
+// mismatch shows up only as a runtime error on load or SAVE, not in typecheck.
 
 type PreferencesRow = {
   pair_code: string;

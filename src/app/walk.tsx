@@ -31,6 +31,10 @@ import { CollectedTag, LetterCard, PromptPin } from "../components/ui/Letters";
 import HowItWorksPopup from "../components/HowItWorksPopup";
 
 export default function WalkScreen() {
+  // TODO(supabase): take these from the saved preferences, the same ones
+  // landing.tsx used to create the walk. Build the route from position → the
+  // re-checked `end`, or a loop when `end` is null (checklist item 5 in
+  // src/lib/preferences.ts).
   const { route: baseRoute, plannedMinutes, walkType } = HARDCODED_WALK;
   const insets = useSafeAreaInsets();
   const text = useText();
