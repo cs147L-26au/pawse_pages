@@ -183,3 +183,45 @@ export function checkpointFractions(count: number, loop: boolean): number[] {
   if (loop && count === 1) return [0.5];
   return Array.from({ length: count }, (_, i) => (i + 1) / count);
 }
+
+/**
+ * Cut out-and-back spurs: where the router walks down a path and straight back
+ * the same way (a dead end, or a waypoint that snapped onto a side path), the
+ * map shows what looks like two lines. When the path comes back within
+ * SPUR_JOIN_M of a point it passed less than SPUR_MAX_M ago, the detour
+ * between them is dropped. A loop's own return to the start is kept.
+ */
+export const SPUR_JOIN_M = 8;
+export const SPUR_MAX_M = 400;
+
+export function removeSpurs(path: LatLng[]): LatLng[] {
+  if (path.length < 4) return path;
+  const total = pathMeters(path);
+  const out: LatLng[] = [];
+  const along: number[] = []; // meters from the start to each point in `out`
+  let walked = 0;
+  for (let i = 0; i < path.length; i++) {
+    const p = path[i];
+    if (i > 0) walked += distanceMeters(path[i - 1], p);
+    const nearEnd = total - walked < SPUR_MAX_M;
+    let cut = -1;
+    // Look back for an earlier point we've come back to (not the one just before).
+    for (let k = out.length - 3; k >= 0; k--) {
+      const detour = walked - along[k];
+      if (detour > SPUR_MAX_M) break;
+      if (k === 0 && nearEnd) break; // a loop closing at the start, keep it
+      if (detour > SPUR_JOIN_M * 4 && distanceMeters(out[k], p) < SPUR_JOIN_M) {
+        cut = k;
+        break;
+      }
+    }
+    if (cut >= 0) {
+      out.length = cut + 1;
+      along.length = cut + 1;
+      continue; // p ≈ out[cut], already kept
+    }
+    out.push(p);
+    along.push(walked);
+  }
+  return out;
+}

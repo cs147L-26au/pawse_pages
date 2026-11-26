@@ -35,6 +35,7 @@ import {
   plannedCheckpointCount,
   pointsAlongPath,
   reachablePoints,
+  removeSpurs,
   sampleRing,
   snapEnd,
   STRAIGHT_M_PER_MIN,
@@ -52,13 +53,13 @@ export async function fetchLoopPath(start: LatLng, totalMinutes: number, signal?
   try {
     const first = await fetchWalkingPath(waypoints, signal);
     const scale = first.minutes > 0 ? loopScale(first.minutes, budget) : null;
-    if (scale === null) return first.path;
+    if (scale === null) return removeSpurs(first.path);
     try {
-      return (await fetchWalkingPath(loopWaypoints(start, budget, scale), signal)).path;
+      return removeSpurs((await fetchWalkingPath(loopWaypoints(start, budget, scale), signal)).path);
     } catch (e) {
       if (signal?.aborted) throw e;
       console.warn("[plan] loop rescale unavailable, keeping the first path", e);
-      return first.path;
+      return removeSpurs(first.path);
     }
   } catch (e) {
     if (signal?.aborted) throw e;
@@ -84,7 +85,7 @@ export async function fetchEndCandidates(start: LatLng, totalMinutes: number, si
 /** Walking path through `points`, or straight lines if the router can't be reached. */
 export async function fetchPathOrStraight(points: LatLng[], signal?: AbortSignal): Promise<LatLng[]> {
   try {
-    return (await fetchWalkingPath(points, signal)).path;
+    return removeSpurs((await fetchWalkingPath(points, signal)).path);
   } catch (e) {
     if (signal?.aborted) throw e;
     console.warn("[plan] walking path unavailable, using straight lines", e);

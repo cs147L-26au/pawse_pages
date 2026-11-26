@@ -2,18 +2,28 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import type { TextStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SegmentedControl } from "../components/SegmentedControl";
 import { colors, fonts } from "../constants/theme";
 import { deleteAllReflections } from "../lib/db";
 import { displayCapsOffset } from "../lib/fontMetrics";
-import { setTextSize, type TextSize } from "../lib/textSize";
+import { setTextSize, type TextSize, TEXT_SCALE, useTextSize } from "../lib/textSize";
 import { setSettings, useSettings, type DistanceUnit, type ReflectStart } from "../state/settings";
 
 const TEXT_SIZE_GLYPH: Record<TextSize, number> = { small: 13, medium: 17.5, large: 22 };
 
+
+// Settings follows the Text size setting too (it isn't built on useText()).
+function useScale() {
+  return TEXT_SCALE[useTextSize()];
+}
+const sz = (style: TextStyle, k: number): TextStyle | null =>
+  k === 1 ? null : { fontSize: (style.fontSize ?? 14) * k, ...(style.lineHeight ? { lineHeight: style.lineHeight * k } : null) };
+
 export default function SettingsScreen() {
+  const k = useScale();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -57,7 +67,7 @@ export default function SettingsScreen() {
       ]}
     >
       <View style={styles.header}>
-        <Text style={styles.title}>Settings</Text>
+        <Text style={[styles.title, sz(styles.title, k)]}>Settings</Text>
         <Pressable
           onPress={() => router.back()}
           accessibilityLabel="Close settings"
@@ -154,14 +164,14 @@ export default function SettingsScreen() {
         accessibilityState={{ disabled: deleting }}
         style={({ pressed }) => [styles.deleteLink, (pressed || deleting) && styles.pressed]}
       >
-        <Text style={styles.deleteText}>Delete all reflections...</Text>
+        <Text style={[styles.deleteText, sz(styles.deleteText, k)]}>Delete all reflections...</Text>
       </Pressable>
 
       <Pressable
         onPress={() => router.back()}
         style={({ pressed }) => [styles.doneButton, pressed && styles.pressed]}
       >
-        <Text style={styles.doneText}>DONE</Text>
+        <Text style={[styles.doneText, sz(styles.doneText, k)]}>DONE</Text>
       </Pressable>
     </ScrollView>
     </View>
@@ -169,14 +179,16 @@ export default function SettingsScreen() {
 }
 
 function SectionLabel({ children, first }: { children: string; first?: boolean }) {
-  return <Text style={[styles.sectionLabel, first && { marginTop: 33.5 }]}>{children}</Text>;
+  const k = useScale();
+  return <Text style={[styles.sectionLabel, sz(styles.sectionLabel, k), first && { marginTop: 33.5 }]}>{children}</Text>;
 }
 
 // `tight` = first row right under a section label (smaller gap than between rows).
 function Row({ title, children, tight }: { title: string; children: ReactNode; tight?: boolean }) {
+  const k = useScale();
   return (
     <View style={[styles.row, tight && styles.rowTight]}>
-      <Text style={styles.rowTitle}>{title}</Text>
+      <Text style={[styles.rowTitle, sz(styles.rowTitle, k)]}>{title}</Text>
       {children}
     </View>
   );
@@ -195,11 +207,12 @@ function ToggleRow({
   onChange: (v: boolean) => void;
   tight?: boolean;
 }) {
+  const k = useScale();
   return (
     <View style={[styles.row, tight && styles.rowTight]}>
       <View style={styles.rowText}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        <Text style={styles.rowSubtitle}>{subtitle}</Text>
+        <Text style={[styles.rowTitle, sz(styles.rowTitle, k)]}>{title}</Text>
+        <Text style={[styles.rowSubtitle, sz(styles.rowSubtitle, k)]}>{subtitle}</Text>
       </View>
       <Switch
         value={value}

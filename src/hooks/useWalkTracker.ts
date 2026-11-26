@@ -13,6 +13,10 @@ import { distanceMeters } from "../lib/geo";
 
 type Status = "loading" | "denied" | "error" | "tracking";
 
+
+/** Walk at least this far before a checkpoint can count as reached. */
+const MIN_MOVED_M = 30;
+
 export function useWalkTracker(
   checkpoints: Checkpoint[],
   onArrive?: (checkpoint: Checkpoint, index: number) => void,
@@ -27,6 +31,10 @@ export function useWalkTracker(
   // Refs = latest values inside the GPS callback (avoids stale state).
   const reachedRef = useRef(0);
   const lastRef = useRef<LatLng | null>(null);
+  // Meters moved since this walk started. Arrival only counts after you've
+  // actually walked a bit, so a short walk whose first checkpoint sits near
+  // the start doesn't "arrive" (and end) the moment it opens.
+  const movedRef = useRef(0);
   const onArriveRef = useRef(onArrive);
   onArriveRef.current = onArrive;
 
@@ -56,7 +64,10 @@ export function useWalkTracker(
             if (lastRef.current) {
               const step = distanceMeters(lastRef.current, p);
               // Ignore GPS "jumps" bigger than 100 m between updates.
-              if (step < 100) setDistance((d) => d + step);
+              if (step < 100) {
+                setDistance((d) => d + step);
+                movedRef.current += step;
+              }
             }
             lastRef.current = p;
             setCurrent(p);
@@ -65,7 +76,7 @@ export function useWalkTracker(
 
             // Arrived at the next checkpoint?
             const next = reachedRef.current;
-            if (next < checkpoints.length &&
+            if (next < checkpoints.length && movedRef.current >= MIN_MOVED_M &&
                 distanceMeters(p, checkpoints[next].coordinate) < ARRIVAL_RADIUS_M) {
               markReached(next);
             }
@@ -96,6 +107,7 @@ export function useWalkTracker(
   // New walk: clear progress, keep following your location.
   useEffect(() => {
     reachedRef.current = 0;
+    movedRef.current = 0;
     setReachedCount(0);
     setDistance(0);
     setWalked(lastRef.current ? [lastRef.current] : []);
