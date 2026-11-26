@@ -20,9 +20,27 @@ export function checkpointCount(totalMinutes: number): number {
   return Math.max(1, Math.ceil(totalMinutes / 7.5));
 }
 
-/** Walking-time budget: total minus 3-5 minutes of reflection per checkpoint. */
+/**
+ * Most checkpoints a walk can have: the app has letters and prompts for A–D
+ * only (src/config/letters.ts, Checkpoint["id"] in src/config/routes.ts).
+ * TODO(checkpoints): temporary cap (Andy, 2026-11-24). Longer walks follow
+ * checkpointCount() in spirit but stop at 4, spaced further apart. Raising it
+ * needs more letters and checkpoint ids beyond "D".
+ */
+export const MAX_CHECKPOINTS = 4;
+
+/** Checkpoints a planned walk actually gets: checkpointCount, capped at MAX_CHECKPOINTS. */
+export function plannedCheckpointCount(totalMinutes: number): number {
+  return Math.min(MAX_CHECKPOINTS, checkpointCount(totalMinutes));
+}
+
+/**
+ * Walking-time budget: total minus 3-5 minutes of reflection per checkpoint.
+ * Uses the capped count, so a long walk isn't shortened for reflections at
+ * checkpoints it won't have.
+ */
 export function walkingBudget(totalMinutes: number): Budget {
-  const k = checkpointCount(totalMinutes);
+  const k = plannedCheckpointCount(totalMinutes);
   return {
     min: Math.max(1, totalMinutes - 5 * k),
     max: Math.max(1, totalMinutes - 3 * k),
@@ -118,4 +136,50 @@ export function loopWaypoints(start: LatLng, budget: Budget, scale = 1): LatLng[
 export function loopScale(actualMinutes: number, budget: Budget): number | null {
   if (actualMinutes >= budget.min && actualMinutes <= budget.max) return null;
   return (budget.min + budget.max) / 2 / actualMinutes;
+}
+
+/** Total length of a path in meters. */
+export function pathMeters(path: LatLng[]): number {
+  let m = 0;
+  for (let i = 1; i < path.length; i++) m += distanceMeters(path[i - 1], path[i]);
+  return m;
+}
+
+/**
+ * The points at each fraction (0..1) of the way along `path`, measured by
+ * distance. Used to place checkpoints evenly along the walking route.
+ */
+export function pointsAlongPath(path: LatLng[], fractions: number[]): LatLng[] {
+  if (path.length === 0) return [];
+  const total = pathMeters(path);
+  if (path.length === 1 || total === 0) return fractions.map(() => path[0]);
+  return fractions.map((f) => {
+    let left = Math.min(1, Math.max(0, f)) * total;
+    for (let i = 1; i < path.length; i++) {
+      const seg = distanceMeters(path[i - 1], path[i]);
+      if (left <= seg || i === path.length - 1) {
+        const t = seg === 0 ? 0 : Math.min(1, left / seg);
+        const a = path[i - 1];
+        const b = path[i];
+        return {
+          latitude: a.latitude + (b.latitude - a.latitude) * t,
+          longitude: a.longitude + (b.longitude - a.longitude) * t,
+        };
+      }
+      left -= seg;
+    }
+    return path[path.length - 1];
+  });
+}
+
+/**
+ * Where along the route each of `count` checkpoints goes (fractions 0..1).
+ * Evenly spaced, the last one at the end (a one-way walk's end point, or back
+ * at the start for a loop). A loop with a single checkpoint puts it halfway
+ * round instead: at the start, you'd "arrive" before taking a step.
+ */
+export function checkpointFractions(count: number, loop: boolean): number[] {
+  if (count <= 0) return [];
+  if (loop && count === 1) return [0.5];
+  return Array.from({ length: count }, (_, i) => (i + 1) / count);
 }

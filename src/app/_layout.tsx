@@ -1,10 +1,12 @@
 import { Stack } from "expo-router";
 
 import { useAppFonts } from "../lib/useAppFonts";
+import { useSettingsSync } from "../state/settings";
 import { WalkSessionProvider } from "../state/walkSession";
 
 export default function RootLayout() {
   const fontsReady = useAppFonts();
+  useSettingsSync(); // Settings reach the paired phone (src/state/settings.ts)
   if (!fontsReady) return null; // wait for fonts so text doesn't "jump"
   return (
     // Navigation: dev menu (index) → Left screen: landing → GO → walk

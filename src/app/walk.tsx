@@ -6,7 +6,7 @@
 // Styling follows Jia's final design system (src/constants/theme.ts).
 
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, Vibration, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,7 +15,9 @@ import { LETTERS } from "../config/letters";
 import { colors, size, space } from "../constants/theme";
 import { useText } from "../lib/textSize";
 import { useWalkingRoute } from "../lib/walkingRoute";
-import { formatMiles } from "../lib/geo";
+import { getPlannedWalk } from "../lib/walkPlan";
+import { formatDistance } from "../lib/geo";
+import { getSettings, useSettings } from "../state/settings";
 import { publishSignal } from "../lib/sync";
 import { useWalkTracker } from "../hooks/useWalkTracker";
 import { useCountdown } from "../hooks/useCountdown";
@@ -31,32 +33,39 @@ import { CollectedTag, LetterCard, PromptPin } from "../components/ui/Letters";
 import HowItWorksPopup from "../components/HowItWorksPopup";
 
 export default function WalkScreen() {
-  // TODO(supabase): take these from the saved preferences, the same ones
-  // landing.tsx used to create the walk. Build the route from position → the
-  // re-checked `end`, or a loop when `end` is null (checklist item 5 in
-  // src/lib/preferences.ts).
-  const { route: baseRoute, plannedMinutes, walkType } = HARDCODED_WALK;
+  // The walk GO planned from the saved Preferences (src/lib/walkPlan.ts):
+  // route, path, time and walk type. Read once, when the screen opens. No
+  // plan (GO fell back to the test route) → HARDCODED_WALK, as before.
+  const [plan] = useState(getPlannedWalk);
+  const { route: baseRoute, plannedMinutes, walkType } = plan ?? HARDCODED_WALK;
   const insets = useSafeAreaInsets();
   const text = useText();
   const { state, dispatch } = useWalkSession();
   const activeEntries = useActiveEntries();
   const minutesLeft = useCountdown(plannedMinutes, state.startedAt);
-  const [audioOn, setAudioOn] = useState(true); // TODO(sprint 2): expo-speech directions
+  const settings = useSettings();
+  // Starts from Settings → Spoken directions. TODO(sprint 2): expo-speech directions
+  const [audioOn, setAudioOn] = useState(() => getSettings().spokenDirections);
 
   // Real coordinates not filled in yet → demo route around where you start.
   const [demoStart, setDemoStart] = useState<LatLng | null>(null);
-  const unset = isUnsetRoute(baseRoute);
+  const unset = !plan && isUnsetRoute(baseRoute);
   const plannedRoute = useMemo(
     () => (unset && demoStart ? demoRouteAround(demoStart, baseRoute) : baseRoute),
     [unset, baseRoute, demoStart],
   );
-  // Walking directions along real paths (external API), pins snapped onto paths.
-  const walking = useWalkingRoute(unset && !demoStart ? null : plannedRoute);
-  const route = walking?.route ?? plannedRoute;
+  // Walking directions along real paths (external API), pins snapped onto
+  // paths. A planned walk already has its path (its checkpoints sit on it).
+  const walking = useWalkingRoute(plan || (unset && !demoStart) ? null : plannedRoute);
+  const route = plan?.route ?? walking?.route ?? plannedRoute;
+  const path = plan?.path ?? walking?.path;
 
   const { status, current, walked, distance, skipToNext } = useWalkTracker(
     route.checkpoints,
-    (checkpoint, index) => dispatch({ type: "arrive", checkpointId: checkpoint.id, index }),
+    (checkpoint, index) => {
+      if (getSettings().buzzAtCheckpoints) Vibration.vibrate(); // Settings → Buzz at checkpoints
+      dispatch({ type: "arrive", checkpointId: checkpoint.id, index });
+    },
     state.startedAt,
   );
 
@@ -107,7 +116,7 @@ export default function WalkScreen() {
 
   return (
     <View style={styles.screen}>
-      <WalkMap route={route} path={walking?.path} walked={walked} reachedCount={state.reachedCount} center={current} current={current} />
+      <WalkMap route={route} path={path} walked={walked} reachedCount={state.reachedCount} center={current} current={current} />
 
       {/* Top-left: ✕ end walk (63 at walk start, 56 in progress) + collected tag */}
       {!finished && (
@@ -148,7 +157,7 @@ export default function WalkScreen() {
         reachedCount={state.reachedCount}
         minutesLeft={minutesLeft}
         pace={pace}
-        walkedLabel={formatMiles(distance)}
+        walkedLabel={formatDistance(distance, settings.distance)}
         bottomInset={insets.bottom}
         onDemoSkip={state.phase === "walking" ? skipToNext : undefined}
       />
@@ -206,7 +215,8 @@ export default function WalkScreen() {
           minutes={Math.max(1, Math.round(((state.endedAt ?? Date.now()) - state.startedAt) / 60000))}
           plannedMinutes={plannedMinutes}
           walkType={walkType}
-          miles={formatMiles(distance)}
+          meters={distance}
+          unit={settings.distance}
           checkpoints={route.checkpoints.map((c, i) => ({ id: c.id, reached: i < state.reachedCount }))}
           reflections={state.entries.length}
           // Back to the landing page, and send the right phone back to its blank
@@ -224,7 +234,7 @@ export default function WalkScreen() {
         <Popup title="End your walk?">
           <PopupCard>
             <Text style={text.body}>
-              You've walked {formatMiles(distance)} and reached {state.reachedCount} of {route.checkpoints.length} checkpoints.
+              You've walked {formatDistance(distance, settings.distance)} and reached {state.reachedCount} of {route.checkpoints.length} checkpoints.
               {state.entries.length > 0 ? ` Your ${state.entries.length} reflection${state.entries.length === 1 ? " is" : "s are"} already saved.` : ""}
             </Text>
             <TintNote>This walk can't be resumed.</TintNote>

@@ -1,13 +1,17 @@
 // src/components/preferences/TimeStepper.tsx — TOTAL TIME (ESTIMATED):
 //   [-5]  [ 15 / MIN ]  [+5]     limits and step come from MINUTES.
-// The number rolls with a spring and a slight motion blur: +5 rolls up (the
-// new number comes from below), -5 rolls down. MIN stays still.
+// From 60 up the box shows hours, as everywhere else (lib/formatTime.ts):
+//   [ 1 / HR ]  [ 1 HR / 20 MIN ]
+// The value rolls with a spring and a slight motion blur: +5 rolls up (the
+// new value comes from below), -5 rolls down. The unit line rolls with the
+// number, since it changes from MIN to HR at 60.
 
 import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { MINUTES, stepMinutes } from "../../config/preferences";
 import { colors } from "../../constants/theme";
+import { minutesLines, spokenMinutes } from "../../lib/formatTime";
 import { useText } from "../../lib/textSize";
 import ActionButton from "../ui/ActionButton";
 import SpringSlots, { type SlotProps } from "../ui/SpringSlots";
@@ -27,16 +31,15 @@ export default memo(function TimeStepper({ minutes, onChange }: Props) {
         onPress={() => onChange(stepMinutes(minutes, -1))}
         style={styles.button}
       />
-      <View style={styles.value} accessible accessibilityLabel={`${minutes} minutes`} accessibilityLiveRegion="polite">
+      <View style={styles.value} accessible accessibilityLabel={spokenMinutes(minutes)} accessibilityLiveRegion="polite">
         <SpringSlots
           position={minutes / MINUTES.step}
-          extent={lineHeight}
+          extent={lineHeight * 2}
           axis="y"
           trail={2}
-          style={{ height: lineHeight, alignSelf: "stretch" }}
+          style={{ height: lineHeight * 2, alignSelf: "stretch" }}
           Slot={MinutesSlot}
         />
-        <Text style={[text.prefHeading, styles.center]}>MIN</Text>
       </View>
       <ActionButton
         label={`+${MINUTES.step}`}
@@ -49,12 +52,18 @@ export default memo(function TimeStepper({ minutes, onChange }: Props) {
   );
 });
 
-// One number on the rolling strip (blank outside MINUTES' range).
+// One value on the rolling strip, number over unit (blank outside MINUTES' range).
 function MinutesSlot({ p }: SlotProps) {
   const text = useText();
   const value = p * MINUTES.step;
   if (value < MINUTES.min || value > MINUTES.max) return null;
-  return <Text style={[text.prefHeading, styles.center]}>{value}</Text>;
+  const [top, bottom] = minutesLines(value);
+  return (
+    <>
+      <Text style={[text.prefHeading, styles.center]} numberOfLines={1}>{top}</Text>
+      <Text style={[text.prefHeading, styles.center]} numberOfLines={1}>{bottom}</Text>
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

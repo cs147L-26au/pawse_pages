@@ -1,11 +1,14 @@
 // src/components/WalkSummary.tsx — "Walk complete" pop-up over the map (left phone).
-// Paw badge, route name, big minutes card, three stat tiles (miles, pauses,
+// Paw badge, route name, big minutes card, three stat tiles (miles or km, pauses,
 // pages), the checkpoint seals collected, a pointer to the pages on the right
 // phone, and CLOSE THE BOOK. Fed live walk metrics from walk.tsx.
 
 import { StyleSheet, Text, View } from "react-native";
 
 import { colors, fonts, radius, space, text as baseText } from "../constants/theme";
+import { formatMinutes, spokenMinutes } from "../lib/formatTime";
+import { distanceValue } from "../lib/geo";
+import type { DistanceUnit } from "../state/settings";
 import { useText } from "../lib/textSize";
 import Button from "./ui/Button";
 import { Paw } from "./ui/Letters";
@@ -16,14 +19,15 @@ type Props = {
   minutes: number;
   plannedMinutes: number;
   walkType: string;
-  miles: string;
+  meters: number;
+  unit: DistanceUnit; // Settings → Distance
   checkpoints: { id: string; reached: boolean }[];
   reflections: number;
   onDone: () => void;
 };
 
 export default function WalkSummary({
-  routeName, minutes, plannedMinutes, walkType, miles, checkpoints, reflections, onDone,
+  routeName, minutes, plannedMinutes, walkType, meters, unit, checkpoints, reflections, onDone,
 }: Props) {
   const text = useText();
   const reached = checkpoints.filter((c) => c.reached).length;
@@ -35,18 +39,18 @@ export default function WalkSummary({
         <Text style={styles.route}>{routeName.toUpperCase()}</Text>
       </View>
 
-      <View style={styles.hero} accessible accessibilityLabel={`${minutes} minutes outside, just for you`}>
-        <Text style={styles.bigNumber}>{minutes}</Text>
+      <View style={styles.hero} accessible accessibilityLabel={`${spokenMinutes(minutes)} outside, just for you`}>
+        <Text style={styles.bigNumber} numberOfLines={1} adjustsFontSizeToFit>{formatMinutes(minutes)}</Text>
         <Text style={[text.body, styles.center, { color: colors.gray }]}>
-          minute{minutes === 1 ? "" : "s"} outside, just for you
+          outside, just for you
         </Text>
         <Text style={[text.excerpt, styles.center, { color: colors.muted, fontSize: 13 }]}>
-          You chose a {plannedMinutes}-minute {walkType.toLowerCase()} walk
+          You chose a {formatMinutes(plannedMinutes)} {walkType.toLowerCase()} walk
         </Text>
       </View>
 
       <View style={styles.row}>
-        <Stat value={miles.replace(/\s*mi.*$/, "")} label="MILES" />
+        <Stat value={distanceValue(meters, unit)} label={unit === "km" ? "KM" : "MILES"} />
         <Stat value={`${reached}/${checkpoints.length}`} label="PAUSES" />
         <Stat value={`${reflections}`} label="PAGES" light />
       </View>

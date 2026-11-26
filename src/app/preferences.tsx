@@ -29,41 +29,37 @@ const samePoint = (a: LatLng | null, b: LatLng | null) =>
 export default function PreferencesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  // Preferences are kept per pair code. An unpaired left phone uses its own
-  // session code, so its preferences only last until a full app reload.
-  // TODO(supabase): once saved to Supabase, that session code's row is left
-  // behind after a reload, and a later pairing that draws the same 4 digits
-  // loads it (checklist item 4 in src/lib/preferences.ts).
+  // Preferences are kept per pair code (saved in Supabase). An unpaired left
+  // phone uses its own session code, so after a full app reload it starts
+  // fresh. Old rows are ignored after PREFERENCES_MAX_AGE_HOURS, so a later
+  // pairing that draws the same 4 digits doesn't inherit them.
   const [pairCode] = useState(getSyncCode);
   const [draft, setDraft] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [loaded, setLoaded] = useState(false); // sheet waits, so a late load can't overwrite edits
+  const [loadFailed, setLoadFailed] = useState(false); // showing defaults because the saved row couldn't be read
   const [saving, setSaving] = useState(false);
   const [hintsBottom, setHintsBottom] = useState(0); // map instructions' bottom edge; the sheet stops below it
 
   const { position, status } = useCurrentPosition();
-  // TODO(supabase): these run with DEFAULT_PREFERENCES while the load is in
-  // flight, so each open fetches routes for 15 min first, then refetches for
-  // the saved time. With in-memory storage the load is instant, so it doesn't
-  // show. Over the network it will: pass `loaded &&` into each `enabled` /
-  // `points` argument.
-  const candidates = useEndCandidates(position, draft.plannedMinutes, !draft.endsInLoop);
-  const loopPath = useLoopPath(position, draft.plannedMinutes, draft.endsInLoop);
-  const oneWay = useWalkPath(!draft.endsInLoop && position && draft.end ? [position, draft.end] : null);
+  // Routes are planned only after the saved choices load, so opening the
+  // screen doesn't first fetch routes for the defaults.
+  const candidates = useEndCandidates(position, draft.plannedMinutes, loaded && !draft.endsInLoop);
+  const loopPath = useLoopPath(position, draft.plannedMinutes, loaded && draft.endsInLoop);
+  const oneWay = useWalkPath(loaded && !draft.endsInLoop && position && draft.end ? [position, draft.end] : null);
 
-  // TODO(supabase): two things to handle once this goes over the network:
-  //  - supabase-js has no request timeout, so a stalled connection leaves the
-  //    spinner up forever. Race the load against a timeout (~8 s, like
-  //    ROUTER_TIMEOUT_MS) and fall back to the defaults.
-  //  - If the load fails, the sheet shows the defaults, and SAVE then
-  //    overwrites the real saved row with them. Track that the load failed,
-  //    and either retry it or warn before SAVE.
+  // Load the saved choices. loadPreferences gives up after
+  // PREFERENCES_TIMEOUT_MS, so the spinner can't hang; on failure the sheet
+  // shows the defaults and SAVE asks before overwriting the saved row.
   useEffect(() => {
     let cancelled = false;
     loadPreferences(pairCode)
       .then((saved) => {
         if (saved && !cancelled) setDraft(saved);
       })
-      .catch((e) => console.warn("[preferences] load failed", e)) // keep the defaults
+      .catch((e) => {
+        console.warn("[preferences] load failed", e); // keep the defaults
+        if (!cancelled) setLoadFailed(true);
+      })
       .finally(() => {
         if (!cancelled) setLoaded(true);
       });
@@ -86,7 +82,20 @@ export default function PreferencesScreen() {
   const onDropEnd = (p: LatLng) =>
     setDraft((d) => ({ ...d, end: snapEnd(p, candidates ?? [], position!) ?? d.end }));
 
-  const onSave = async () => {
+  const onSave = () => {
+    if (saving) return;
+    if (!loadFailed) return save();
+    Alert.alert(
+      "Replace your saved preferences?",
+      "We couldn't load the preferences you saved before, so these will replace them.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Save", onPress: save },
+      ],
+    );
+  };
+
+  const save = async () => {
     if (saving) return;
     setSaving(true);
     try {

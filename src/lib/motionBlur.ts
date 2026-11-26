@@ -1,7 +1,9 @@
 // Motion-blur tuning for SpringSlots, in pixels. The lag (remaining distance)
 // is clamped to BLUR_CAP_PX before it drives anything, so a wide strip such as
 // the carousel smears as tightly as the MIN number instead of showing ghost
-// copies. 32 px sits just above MIN's largest slot (29 px at Large text).
+// copies. 32 px sits just above one prefHeading line at Large text (29 px).
+// The TOTAL TIME box now rolls two lines (number over unit, so MIN → HR can
+// roll at 60), 48-58 px, so it is capped too and blurs like the carousel.
 // Pure (no React Native imports) so it can be unit tested.
 
 export const BLUR_CAP_PX = 32;

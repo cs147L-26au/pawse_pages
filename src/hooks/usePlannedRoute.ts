@@ -2,12 +2,13 @@
 // which end points are reachable, the loop path, and the walking path between
 // chosen points. Each waits 400 ms after its inputs settle, then asks the
 // walking router; stale requests are aborted and their responses dropped.
+// The router calls live in src/lib/walkPlan.ts, shared with GO's walk plan,
+// so the walk follows the same route this map shows.
 
 import { useEffect, useState } from "react";
 
 import type { LatLng } from "../config/routes";
-import { fetchWalkingMinutes, fetchWalkingPath } from "../lib/router";
-import { loopScale, loopWaypoints, reachablePoints, sampleRing, walkingBudget } from "../lib/routePlanning";
+import { fetchEndCandidates, fetchLoopPath, fetchPathOrStraight } from "../lib/walkPlan";
 
 const DEBOUNCE_MS = 400;
 
@@ -45,61 +46,17 @@ function useDebounced<T>(
 /** Allowed end points for a walk of `totalMinutes` from `start`; null while disabled or before the first result. */
 export function useEndCandidates(start: LatLng | null, totalMinutes: number, enabled: boolean): LatLng[] | null {
   const key = enabled && start ? JSON.stringify([start, totalMinutes]) : null;
-  return useDebounced<LatLng[]>(key, async (signal) => {
-    const s = start as LatLng;
-    const budget = walkingBudget(totalMinutes);
-    const samples = sampleRing(s, budget);
-    try {
-      const timed = await fetchWalkingMinutes(s, samples, signal);
-      return reachablePoints(s, timed, budget);
-    } catch (e) {
-      if (signal.aborted) throw e;
-      console.warn("[plan] walking times unavailable, using straight-line estimate", e);
-      return reachablePoints(s, samples.map((p) => ({ point: p, minutes: null })), budget);
-    }
-  });
+  return useDebounced<LatLng[]>(key, (signal) => fetchEndCandidates(start as LatLng, totalMinutes, signal));
 }
 
 /** A loop from `start` that takes about `totalMinutes`; null while disabled or before the first result. */
 export function useLoopPath(start: LatLng | null, totalMinutes: number, enabled: boolean): LatLng[] | null {
   const key = enabled && start ? JSON.stringify([start, totalMinutes]) : null;
-  return useDebounced<LatLng[]>(key, async (signal) => {
-    const s = start as LatLng;
-    const budget = walkingBudget(totalMinutes);
-    const waypoints = loopWaypoints(s, budget);
-    try {
-      const first = await fetchWalkingPath(waypoints, signal);
-      const scale = first.minutes > 0 ? loopScale(first.minutes, budget) : null;
-      if (scale === null) return first.path;
-      try {
-        return (await fetchWalkingPath(loopWaypoints(s, budget, scale), signal)).path;
-      } catch (e) {
-        if (signal.aborted) throw e;
-        console.warn("[plan] loop rescale unavailable, keeping the first path", e);
-        return first.path;
-      }
-    } catch (e) {
-      if (signal.aborted) throw e;
-      console.warn("[plan] loop route unavailable, using straight lines", e);
-      return waypoints;
-    }
-  });
+  return useDebounced<LatLng[]>(key, (signal) => fetchLoopPath(start as LatLng, totalMinutes, signal));
 }
 
 /** Walking path through `points`; the straight points until (or unless) the router answers. */
 export function useWalkPath(points: LatLng[] | null): LatLng[] | null {
   const key = points ? JSON.stringify(points) : null;
-  return useDebounced<LatLng[]>(
-    key,
-    async (signal) => {
-      try {
-        return (await fetchWalkingPath(points as LatLng[], signal)).path;
-      } catch (e) {
-        if (signal.aborted) throw e;
-        console.warn("[plan] walking path unavailable, using straight lines", e);
-        return points as LatLng[];
-      }
-    },
-    points,
-  );
+  return useDebounced<LatLng[]>(key, (signal) => fetchPathOrStraight(points as LatLng[], signal), points);
 }

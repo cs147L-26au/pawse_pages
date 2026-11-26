@@ -5,6 +5,10 @@ import assert from "node:assert/strict";
 import {
   bearingDegrees,
   checkpointCount,
+  checkpointFractions,
+  pathMeters,
+  plannedCheckpointCount,
+  pointsAlongPath,
   loopScale,
   loopWaypoints,
   offsetMeters,
@@ -24,8 +28,9 @@ test("walkingBudget", () => {
   assert.deepEqual(walkingBudget(5), { min: 1, max: 2 });
   assert.deepEqual(walkingBudget(10), { min: 1, max: 4 });
   assert.deepEqual(walkingBudget(15), { min: 5, max: 9 });
-  assert.deepEqual(walkingBudget(60), { min: 20, max: 36 });
-  assert.deepEqual(walkingBudget(300), { min: 100, max: 180 });
+  // Capped at MAX_CHECKPOINTS (4) reflections: 60 min → 4 checkpoints, not 8.
+  assert.deepEqual(walkingBudget(60), { min: 40, max: 48 });
+  assert.deepEqual(walkingBudget(300), { min: 280, max: 288 });
 });
 test("offsetMeters / bearingDegrees", () => {
   const east = offsetMeters(START, 90, 100);
@@ -73,4 +78,28 @@ test("loopWaypoints is an equilateral triangle sized to the budget midpoint", ()
 test("loopScale", () => {
   assert.equal(loopScale(7, { min: 5, max: 9 }), null);
   assert.ok(Math.abs(loopScale(10, { min: 5, max: 9 })! - 0.7) < 1e-9);
+});
+
+test("plannedCheckpointCount caps at 4", () => {
+  assert.deepEqual([5, 10, 15, 20, 30, 60, 300].map(plannedCheckpointCount), [1, 2, 2, 3, 4, 4, 4]);
+});
+test("checkpointFractions", () => {
+  assert.deepEqual(checkpointFractions(2, false), [0.5, 1]);
+  assert.deepEqual(checkpointFractions(4, true), [0.25, 0.5, 0.75, 1]);
+  assert.deepEqual(checkpointFractions(1, false), [1]);
+  assert.deepEqual(checkpointFractions(1, true), [0.5]); // not at the start of a loop
+  assert.deepEqual(checkpointFractions(0, false), []);
+});
+test("pointsAlongPath", () => {
+  const north = offsetMeters(START, 0, 100);
+  const ne = offsetMeters(north, 90, 100);
+  const path = [START, north, ne];
+  assert.ok(Math.abs(pathMeters(path) - 200) < 1);
+  const [q, half, end, start] = pointsAlongPath(path, [0.25, 0.5, 1, 0]);
+  assert.ok(distanceMeters(q, offsetMeters(START, 0, 50)) < 1);
+  assert.ok(distanceMeters(half, north) < 1);
+  assert.ok(distanceMeters(end, ne) < 1e-6);
+  assert.ok(distanceMeters(start, START) < 1e-6);
+  assert.deepEqual(pointsAlongPath([START], [0.5]), [START]);
+  assert.deepEqual(pointsAlongPath([], [0.5]), []);
 });

@@ -5,18 +5,21 @@
 // States (Task 1 flow):
 //   walking        → "How do you want to reflect?" (opens at the next checkpoint)
 //   letters        → "Your page is ready" (pick a letter on the left)
-//   letter / reflecting, no draft → Draw / Speak choice (or "Add another reflection?")
+//   letter / reflecting, no draft → the first entry opens straight in the
+//                    Settings → "Start reflections by" mode (WRITING = draw pad,
+//                    SPEAKING = recorder); later entries: "Add another reflection?"
 //   drafting draw  → ENTRY n · DRAWING pad + UNDO / SAVE
 //   drafting speak → ENTRY n · SPEAKING recorder + UNDO / SAVE
 //   finished       → every reflection from this walk
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { ImageBackground, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, radius, space } from "../constants/theme";
 import { useText } from "../lib/textSize";
+import { useSettings } from "../state/settings";
 import { entryFromDraft, useActiveEntries, useWalkSession, type Draft } from "../state/walkSession";
 import Button from "../components/ui/Button";
 import ChoiceCards from "../components/ui/ChoiceCards";
@@ -37,6 +40,13 @@ export default function ReflectPage() {
   const { phase, draft } = state;
   const atCheckpoint = phase === "letterOpen" || phase === "reflecting";
   const n = entries.length + 1;
+  const { reflectStart } = useSettings();
+
+  // First entry at a checkpoint: open it in the Settings mode, no choice step.
+  const autoStart = atCheckpoint && !draft && entries.length === 0;
+  useEffect(() => {
+    if (autoStart) dispatch({ type: "startDraft", mode: reflectStart === "speaking" ? "speak" : "draw" });
+  }, [autoStart, reflectStart, dispatch]);
 
   // Reflection header: pen · REFLECT · CHECKPOINT A · outlined ?
   const header = (
@@ -85,6 +95,8 @@ export default function ReflectPage() {
         <Text style={text.caption}>Or tap CONTINUE WALKING on the left.</Text>
       </ScrollView>
     );
+  } else if (autoStart) {
+    body = null; // the draft opens on the next render (no flash of the choice)
   } else {
     body = (
       <View style={{ gap: space.lg }}>
