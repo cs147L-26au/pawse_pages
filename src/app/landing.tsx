@@ -9,6 +9,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import ComingSoonPopup from "../components/ComingSoonPopup";
+import OnboardingPopup from "../components/OnboardingPopup";
 import CoverMap from "../components/CoverMap";
 import { DevButton } from "../components/DevButton";
 import { HARDCODED_WALK } from "../config/routes";
@@ -130,6 +131,7 @@ export default function LandingScreen() {
         </View>
       </View>
       {comingSoon && <ComingSoonPopup feature={comingSoon} onClose={() => setComingSoon(null)} />}
+      <OnboardingPopup />
     </View>
   );
 }

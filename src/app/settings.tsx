@@ -9,6 +9,7 @@ import { SegmentedControl } from "../components/SegmentedControl";
 import { colors, fonts } from "../constants/theme";
 import { displayCapsOffset } from "../lib/fontMetrics";
 import { setTextSize, useTextSize, type TextSize } from "../lib/textSize";
+import { setWalkSetting, useWalkSettings } from "../lib/walkSettings";
 
 type Distance = "miles" | "km";
 type ReflectionMode = "writing" | "speaking";
@@ -20,8 +21,10 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
 
   // Local placeholder state; move to a shared store when other screens need it.
-  const [spokenDirections, setSpokenDirections] = useState(true);
-  const [buzzAtCheckpoints, setBuzzAtCheckpoints] = useState(true);
+  // Shared with the walk screen (buzz at checkpoints works; spoken directions is next).
+  const { spokenDirections, buzzAtCheckpoints } = useWalkSettings();
+  const setSpokenDirections = (v: boolean) => setWalkSetting("spokenDirections", v);
+  const setBuzzAtCheckpoints = (v: boolean) => setWalkSetting("buzzAtCheckpoints", v);
   const [distance, setDistance] = useState<Distance>("miles");
   const [reflectionMode, setReflectionMode] = useState<ReflectionMode>("writing");
   const textSize = useTextSize(); // shared: changes text size across the walk + pages

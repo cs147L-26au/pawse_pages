@@ -5,8 +5,8 @@
 // State lives in src/state/walkSession.tsx (shared with the right page).
 // Styling follows Jia's final design system (src/constants/theme.ts).
 
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, Vibration, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -14,6 +14,7 @@ import { demoRouteAround, HARDCODED_WALK, isUnsetRoute, type LatLng } from "../c
 import { LETTERS } from "../config/letters";
 import { colors, size, space } from "../constants/theme";
 import { useText } from "../lib/textSize";
+import { getWalkSettings } from "../lib/walkSettings";
 import { useWalkingRoute } from "../lib/walkingRoute";
 import { formatMiles } from "../lib/geo";
 import { publishSignal } from "../lib/sync";
@@ -59,6 +60,17 @@ export default function WalkScreen() {
   useEffect(() => {
     if (current && !demoStart && unset) setDemoStart(current);
   }, [current, demoStart, unset]);
+
+  // Buzz when letters arrive at a checkpoint, so you can walk with the book
+  // closed and look down only when there's something new (Settings toggle).
+  // Once per checkpoint, so going "back to both letters" doesn't buzz again.
+  const buzzedAt = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.phase !== "letters" || !state.activeCheckpoint) return;
+    if (buzzedAt.current === state.activeCheckpoint) return;
+    buzzedAt.current = state.activeCheckpoint;
+    if (getWalkSettings().buzzAtCheckpoints) Vibration.vibrate([0, 300, 150, 300]);
+  }, [state.phase, state.activeCheckpoint]);
 
   const pace = walkType.toLowerCase();
   const lastId = route.checkpoints[route.checkpoints.length - 1]?.id;

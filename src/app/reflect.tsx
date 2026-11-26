@@ -11,7 +11,7 @@
 //   finished       → every reflection from this walk
 
 import type { ReactNode } from "react";
-import { ImageBackground, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ImageBackground, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -152,11 +152,23 @@ function DraftView({ draft, n, hasEarlier }: { draft: Draft; n: number; hasEarli
         <View style={{ flex: 1, justifyContent: "space-between", gap: space.md }}>
           {/* Reflection content and transcript: muted hint, then your words, live */}
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.sm }}>
-            <Text style={text.caption}>Your words appear as you talk.</Text>
-            {!!draft.transcript && (
-              <Text style={[text.body, { fontSize: text.body.fontSize + 2, lineHeight: (text.body.lineHeight ?? 24) + 4 }]}
+            <Text style={text.caption}>
+              {draft.recording ? "Your words appear as you talk." : draft.transcript ? "Tap your words to fix anything." : "Your words appear as you talk."}
+            </Text>
+            {!!draft.transcript && (draft.recording ? (
+              <Text style={[text.body, transcriptStyle(text.body)]}
                 accessibilityLiveRegion="polite">{draft.transcript}</Text>
-            )}
+            ) : (
+              // Edit the transcript once recording stops (heuristic eval: fix transcription mistakes)
+              <TextInput
+                value={draft.transcript}
+                onChangeText={(t) => dispatch({ type: "patchDraft", mode: "speak", patch: { transcript: t } })}
+                multiline
+                scrollEnabled={false}
+                accessibilityLabel="Edit your transcript"
+                style={[text.body, transcriptStyle(text.body), { padding: 0 }]}
+              />
+            ))}
           </ScrollView>
           <SpeakRecorder
             transcript={draft.transcript}
@@ -187,6 +199,12 @@ function Divider({ label }: { label: string }) {
     </View>
   );
 }
+
+// The transcript reads a little larger than body copy.
+const transcriptStyle = (b: { fontSize?: number; lineHeight?: number }) => ({
+  fontSize: (b.fontSize ?? 16) + 2,
+  lineHeight: (b.lineHeight ?? 24) + 4,
+});
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.white },

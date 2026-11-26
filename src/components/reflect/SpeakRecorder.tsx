@@ -141,7 +141,10 @@ function LiveRecorder({ transcript, onUpdate, esr }: Props & { esr: typeof impor
       >
         <View style={recording ? styles.stopSquare : styles.recordDot} />
       </Pressable>
-      {!recording && <Text style={text.caption}>{elapsed ? "Tap to add more" : "Tap to start"}</Text>}
+      {/* Clear recording status (heuristic eval: users couldn't tell if it was listening) */}
+      <Text style={[text.caption, recording && { color: colors.record }]} accessibilityLiveRegion="polite">
+        {recording ? "● Recording… tap to stop" : elapsed ? "Recording stopped · tap to add more" : "Tap to start recording"}
+      </Text>
     </View>
   );
 }
