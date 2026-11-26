@@ -1,5 +1,6 @@
 // src/lib/geo.ts — small location helpers for the walk feature
 import type { LatLng } from "../config/routes";
+import type { DistanceUnit } from "../state/settings";
 
 /** Distance between two points in meters (haversine formula). */
 export function distanceMeters(a: LatLng, b: LatLng): number {
@@ -18,7 +19,12 @@ export function toLngLat(p: LatLng): [number, number] {
   return [p.longitude, p.latitude];
 }
 
-/** Meters → miles, rounded to 1 decimal, e.g. 640 → "0.4 mi". */
-export function formatMiles(meters: number): string {
-  return `${(meters / 1609.34).toFixed(1)} mi`;
+/** Meters in the Settings unit, 1 decimal: "0.4", "0.6". */
+export function distanceValue(meters: number, unit: DistanceUnit): string {
+  return (meters / (unit === "km" ? 1000 : 1609.34)).toFixed(1);
+}
+
+/** Meters → "0.4 mi" or "0.6 km" (Settings → Distance). */
+export function formatDistance(meters: number, unit: DistanceUnit): string {
+  return `${distanceValue(meters, unit)} ${unit === "km" ? "km" : "mi"}`;
 }

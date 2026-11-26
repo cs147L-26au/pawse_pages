@@ -3,6 +3,8 @@
 // menu): when a new walk with this phone's code appears in Supabase, it opens
 // the reflect page. From then on the two phones stay in step through the
 // shared walk session (src/state/walkSession.tsx + src/lib/sync.ts).
+// It also opens the Past Pages reflections list when the left phone opens
+// Past Pages (src/state/pastPages.ts).
 
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect } from "react";
@@ -14,6 +16,7 @@ import { colors, space } from "../constants/theme";
 import { onNewWalk } from "../lib/db";
 import { useMyPairCode } from "../lib/pairing";
 import { setActiveWalkId, subscribeSignals } from "../lib/sync";
+import { followPastPages } from "../state/pastPages";
 
 export default function BlankScreen() {
   const router = useRouter();
@@ -31,6 +34,11 @@ export default function BlankScreen() {
         }),
       [pairCode, router],
     ),
+  );
+
+  // Left phone opened Past Pages → show the reflections here.
+  useFocusEffect(
+    useCallback(() => followPastPages({ open: () => router.push("/past-pages-list") }), [router]),
   );
 
   // Left phone tapped DONE on the walk summary → come back to this blank page.

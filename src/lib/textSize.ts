@@ -5,32 +5,24 @@
 // It returns the theme's text styles with fontSize / lineHeight scaled, and
 // re-renders the component when the setting changes.
 // (System-wide font scaling from iOS/Android settings still applies on top.)
+// The choice is stored with the other settings (src/state/settings.ts), so it
+// reaches the paired phone too.
 
 import { useMemo, useSyncExternalStore } from "react";
 import type { TextStyle } from "react-native";
 
 import { text as baseText } from "../constants/theme";
+import { getSettings, setSettings, subscribeToSettings } from "../state/settings";
 
 export type TextSize = "small" | "medium" | "large";
 export const TEXT_SCALE: Record<TextSize, number> = { small: 0.88, medium: 1, large: 1.2 };
 
-let current: TextSize = "medium"; // TODO(sprint 2): save with the user's settings
-const listeners = new Set<() => void>();
-
 export function setTextSize(size: TextSize) {
-  if (size === current) return;
-  current = size;
-  listeners.forEach((l) => l());
+  setSettings({ textSize: size });
 }
 
 export function useTextSize(): TextSize {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => current,
-  );
+  return useSyncExternalStore(subscribeToSettings, () => getSettings().textSize);
 }
 
 type TextStyles = typeof baseText;

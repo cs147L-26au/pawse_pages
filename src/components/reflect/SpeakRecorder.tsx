@@ -1,6 +1,7 @@
 // src/components/reflect/SpeakRecorder.tsx — speak a reflection.
 // Live transcript as you talk (the phone's own speech recognition, via
-// expo-speech-recognition), plus the audio saved to a file.
+// expo-speech-recognition), plus the audio saved to a file, unless
+// Settings → Keep voice recordings is off (then only the transcript is kept).
 // Waveform (muted, newest bars in red), serif timer, round stop/record button.
 
 import { useEffect, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fonts, space } from "../../constants/theme";
 import { useText } from "../../lib/textSize";
+import { getSettings } from "../../state/settings";
 
 // Speech recognition is native code that only exists in a development build
 // made after it was installed. Load it lazily so the page shows a friendly
@@ -115,7 +117,7 @@ function LiveRecorder({ transcript, onUpdate, esr }: Props & { esr: typeof impor
       interimResults: true,
       continuous: true,
       addsPunctuation: true,
-      recordingOptions: { persist: true },
+      recordingOptions: { persist: getSettings().keepRecordings }, // Settings → Keep voice recordings
       volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
     });
   };

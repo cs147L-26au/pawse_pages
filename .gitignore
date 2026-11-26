@@ -33,3 +33,10 @@ yarn-debug.log*
 yarn-error.log*
 .DS_Store
 Thumbs.db
+
+# Claude Code: per-developer agent files, kept out of the repo
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.agents/
+skills-lock.json

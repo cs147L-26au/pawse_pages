@@ -1,3 +1,5 @@
+import { DEFAULT_PREFERENCES, type Preferences } from "../config/preferences";
+import { isWalkType } from "../config/walkTypes";
 import { supabase } from "./supabase";
 
 // ---------- Types ----------
@@ -6,6 +8,16 @@ export type WalkStatus = "walking" | "at_checkpoint" | "finished" | "ended";
 export type ReflectionMode = "text" | "photo" | "voice" | "drawing";
 
 export type PathPoint = { lat: number; lng: number; t?: number };
+
+/**
+ * A planned checkpoint, as stored in walks.checkpoints (in walk order).
+ * `place` is the nearest street from reverse geocoding (null until looked up,
+ * or if the lookup failed); Past Pages names cards from it.
+ */
+export type WalkCheckpoint = { id: string; lat: number; lng: number; place: string | null };
+
+/** One finger stroke of a drawing, as an SVG path (same shape as walkSession's Stroke). */
+export type StoredStroke = { d: string };
 
 export type Walk = {
   id: string;
@@ -19,6 +31,8 @@ export type Walk = {
   path: PathPoint[];
   /** 4-digit code that links the left phone's walk to the right phone. */
   pair_code: string | null;
+  /** Planned checkpoints (walks built from Preferences); [] for older walks. */
+  checkpoints: WalkCheckpoint[];
   started_at: string;
   ended_at: string | null;
 };
@@ -30,6 +44,12 @@ export type Reflection = {
   mode: ReflectionMode;
   text: string | null;
   image_url: string | null;
+  /** Drawings: the strokes (null for other modes and for drawings saved before 2026-11-24). */
+  strokes: StoredStroke[] | null;
+  /** Past Pages rename; null = use the default place name. */
+  title: string | null;
+  /** Settings → Delete all reflections; hidden from Past Pages when set. */
+  deleted_at: string | null;
   created_at: string;
 };
 
@@ -41,6 +61,8 @@ export type WalkSettings = {
   path?: PathPoint[];
   /** The right phone's pair code, so that phone can follow this walk. */
   pairCode?: string;
+  /** Planned checkpoints, in walk order. */
+  checkpoints?: WalkCheckpoint[];
 };
 
 /** Fields the map screen is allowed to change. */
@@ -52,6 +74,7 @@ export type WalkChanges = Partial<
     | "checkpoints_reached"
     | "distance_m"
     | "path"
+    | "checkpoints"
     | "ended_at"
   >
 >;
@@ -68,6 +91,7 @@ export async function createWalk(settings: WalkSettings = {}): Promise<string> {
       chosen_letter: settings.chosenLetter ?? null,
       path: settings.path ?? [],
       pair_code: settings.pairCode ?? null,
+      checkpoints: settings.checkpoints ?? [],
     })
     .select("id")
     .single();
@@ -212,6 +236,7 @@ export async function saveReflection(params: {
   mode: ReflectionMode;
   text?: string;
   imageUrl?: string;
+  strokes?: StoredStroke[];
 }): Promise<Reflection> {
   const { data, error } = await supabase
     .from("reflections")
@@ -221,6 +246,7 @@ export async function saveReflection(params: {
       mode: params.mode,
       text: params.text ?? null,
       image_url: params.imageUrl ?? null,
+      strokes: params.strokes ?? null,
     })
     .select()
     .single();
@@ -240,6 +266,59 @@ export async function getReflections(walkId: string): Promise<Reflection[]> {
 
   if (error) throw error;
   return (data ?? []) as Reflection[];
+}
+
+/** A reflection plus the walk it came from (for Past Pages). */
+export type PastReflection = Reflection & {
+  walk: Pick<Walk, "walk_type" | "checkpoints" | "started_at"> | null;
+};
+
+/**
+ * Past Pages: every reflection with something to show, newest first.
+ * The prototype stands in for a single-user device, so this isn't limited to
+ * a pair code. Skips empty rows: spoken reflections with no transcript, and
+ * drawings saved before strokes were stored (2026-11-24).
+ * Optional filters: only since `since`, only walks of type `walkType`.
+ */
+export async function getPastReflections(
+  filters: { since?: Date; walkType?: string } = {},
+): Promise<PastReflection[]> {
+  // `walks!inner` when filtering by walk type, so non-matching rows drop out.
+  let query = supabase
+    .from("reflections")
+    .select(`*, walk:walks${filters.walkType ? "!inner" : ""}(walk_type, checkpoints, started_at)`)
+    .or("strokes.not.is.null,text.neq.")
+    .is("deleted_at", null) // Settings → Delete all reflections hides them
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (filters.since) query = query.gte("created_at", filters.since.toISOString());
+  if (filters.walkType) query = query.eq("walk.walk_type", filters.walkType);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []) as PastReflection[];
+}
+
+/** Past Pages rename. Pass null to go back to the default place name. */
+export async function renameReflection(reflectionId: string, title: string | null): Promise<void> {
+  const { error } = await supabase.from("reflections").update({ title }).eq("id", reflectionId);
+  if (error) throw error;
+}
+
+/**
+ * Settings → "Delete all reflections…". Hides every reflection (sets
+ * deleted_at) rather than removing rows, so the shared prototype database
+ * keeps its data and needs no DELETE policy (see supabase/settings.sql).
+ * Returns how many were hidden.
+ */
+export async function deleteAllReflections(): Promise<number> {
+  const { data, error } = await supabase
+    .from("reflections")
+    .update({ deleted_at: new Date().toISOString() })
+    .is("deleted_at", null)
+    .select("id");
+  if (error) throw error;
+  return data?.length ?? 0;
 }
 
 /**
@@ -263,4 +342,59 @@ export async function uploadReflectionImage(
   if (error) throw error;
 
   return supabase.storage.from("reflection-images").getPublicUrl(path).data.publicUrl;
+}
+
+// ---------- Preferences ----------
+// Table created by supabase/preferences.sql (applied 2026-11-24). Screens go
+// through src/lib/preferences.ts (timeouts, stale rows), never these directly.
+// PreferencesRow is written by hand and was checked against the real table.
+// If you change a column, update the SQL, PreferencesRow, getPreferences and
+// savePreferences together (a mismatch only shows up at runtime).
+
+type PreferencesRow = {
+  pair_code: string;
+  ends_in_loop: boolean;
+  planned_minutes: number;
+  walk_type: string;
+  end_lat: number | null;
+  end_lng: number | null;
+  updated_at: string;
+};
+
+/**
+ * Preferences screen: the saved choices for this pair code, or null if none.
+ * With `newerThan`, rows last saved before then count as none (stale pairings).
+ */
+export async function getPreferences(pairCode: string, newerThan?: Date): Promise<Preferences | null> {
+  let query = supabase.from("preferences").select().eq("pair_code", pairCode);
+  if (newerThan) query = query.gte("updated_at", newerThan.toISOString());
+  const { data, error } = await query.maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+  const row = data as PreferencesRow;
+  return {
+    endsInLoop: row.ends_in_loop,
+    plannedMinutes: row.planned_minutes,
+    walkType: isWalkType(row.walk_type) ? row.walk_type : DEFAULT_PREFERENCES.walkType,
+    end:
+      typeof row.end_lat === "number" && typeof row.end_lng === "number"
+        ? { latitude: row.end_lat, longitude: row.end_lng }
+        : null,
+  };
+}
+
+/** Preferences screen SAVE: create or replace this pair code's row. */
+export async function savePreferences(pairCode: string, prefs: Preferences): Promise<void> {
+  const row: PreferencesRow = {
+    pair_code: pairCode,
+    ends_in_loop: prefs.endsInLoop,
+    planned_minutes: prefs.plannedMinutes,
+    walk_type: prefs.walkType,
+    end_lat: prefs.end?.latitude ?? null,
+    end_lng: prefs.end?.longitude ?? null,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await supabase.from("preferences").upsert(row, { onConflict: "pair_code" });
+  if (error) throw error;
 }

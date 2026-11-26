@@ -22,6 +22,7 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
 
+import type { Settings } from "../state/settings";
 import type { SyncedAction } from "../state/walkSession";
 import { saveReflection, updateWalk } from "./db";
 import { getSyncCode, subscribePairing } from "./pairing";
@@ -43,6 +44,20 @@ export function setActiveWalkId(id: string | null) {
 //   "start":      one phone tapped START on the dev menu → the other phone opens
 //                 its own side too (listened for in app/index.tsx).
 export type Signal = "walkClosed" | "start";
+
+// ── Past Pages ─────────────────────────────────────────────────────────────
+// The left phone shows Past Pages' filters, the right phone the reflections.
+// These messages keep them in step (sent and handled in src/state/pastPages.ts).
+// "filters" always carries the full filter state, not a change, so a phone
+// that missed a message catches up on the next one.
+export type PagesMessage =
+  | { type: "open" }
+  | { type: "close" }
+  | { type: "filters"; date: string; walkType: string };
+
+// ── Settings ───────────────────────────────────────────────────────────────
+// The full Settings (src/state/settings.ts) whenever they change, and again
+// from the left phone when the right phone joins.
 
 // ── Connection status (shown on the dev menu) ──────────────────────────────
 // Uses Realtime presence: each phone "tracks" itself on the channel, so each
@@ -79,6 +94,8 @@ export function useSyncStatus(): SyncStatus {
 // ── Channel ────────────────────────────────────────────────────────────────
 const handlers = new Set<(action: SyncedAction) => void>();
 const signalHandlers = new Set<(signal: Signal) => void>();
+const pagesHandlers = new Set<(message: PagesMessage) => void>();
+const settingsHandlers = new Set<(settings: Partial<Settings>) => void>();
 let channel: RealtimeChannel | null = null;
 let channelCode: string | null = null;
 let stopWatchingPairing: (() => void) | null = null;
@@ -102,6 +119,12 @@ function connect() {
   })
     .on("broadcast", { event: "signal" }, ({ payload }) => {
       signalHandlers.forEach((h) => h((payload as { name: Signal }).name));
+    })
+    .on("broadcast", { event: "pages" }, ({ payload }) => {
+      pagesHandlers.forEach((h) => h(payload as PagesMessage));
+    })
+    .on("broadcast", { event: "settings" }, ({ payload }) => {
+      settingsHandlers.forEach((h) => h(payload as Partial<Settings>));
     })
     .on("presence", { event: "sync" }, () => {
       if (channel !== ch) return; // an old channel we've since left
@@ -169,6 +192,46 @@ export function subscribeSignals(onSignal: (signal: Signal) => void): () => void
   };
 }
 
+/** Send a Past Pages message to the paired phone (see PagesMessage above). */
+export function publishPages(message: PagesMessage): void {
+  connect();
+  channel
+    ?.send({ type: "broadcast", event: "pages", payload: message })
+    .then((res) => {
+      if (res !== "ok") console.warn(`[sync] pages ${message.type} failed: ${res}`);
+    });
+}
+
+/** Listen for the paired phone's Past Pages messages. Returns an unsubscribe function. */
+export function subscribePages(onMessage: (message: PagesMessage) => void): () => void {
+  pagesHandlers.add(onMessage);
+  startListening();
+  return () => {
+    pagesHandlers.delete(onMessage);
+    stopListeningIfIdle();
+  };
+}
+
+/** Send the full settings to the paired phone. */
+export function publishSettings(settings: Settings): void {
+  connect();
+  channel
+    ?.send({ type: "broadcast", event: "settings", payload: settings })
+    .then((res) => {
+      if (res !== "ok") console.warn(`[sync] settings failed: ${res}`);
+    });
+}
+
+/** Listen for the paired phone's settings. Returns an unsubscribe function. */
+export function subscribeSettings(onSettings: (settings: Partial<Settings>) => void): () => void {
+  settingsHandlers.add(onSettings);
+  startListening();
+  return () => {
+    settingsHandlers.delete(onSettings);
+    stopListeningIfIdle();
+  };
+}
+
 function startListening() {
   connect();
   // Pairing (or re-pairing) from the dev menu moves us to the new channel.
@@ -176,7 +239,7 @@ function startListening() {
 }
 
 function stopListeningIfIdle() {
-  if (handlers.size > 0 || signalHandlers.size > 0) return;
+  if (handlers.size > 0 || signalHandlers.size > 0 || pagesHandlers.size > 0 || settingsHandlers.size > 0) return;
   stopWatchingPairing?.();
   stopWatchingPairing = null;
   disconnect();
@@ -215,8 +278,10 @@ function recordAction(action: SyncedAction) {
         walkId,
         checkpoint: CHECKPOINT_NUMBER[entry.checkpointId] ?? 0,
         mode: entry.mode === "draw" ? "drawing" : "voice",
-        // Spoken: the transcript. Drawings aren't stored yet (Sprint 2: image upload).
+        // Spoken: the transcript. Drawn: the strokes as SVG paths (Past Pages
+        // redraws them). Audio files stay on the phone that recorded them.
         text: entry.transcript,
+        strokes: entry.mode === "draw" ? entry.strokes : undefined,
       }).catch(warn);
       break;
     }

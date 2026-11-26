@@ -3,13 +3,11 @@
 // so it reads as artwork. Not interactive. Shows the static blurred map until
 // your location is known.
 
-import * as Location from "expo-location";
-import { useEffect, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { Camera, Map, type StyleSpecification } from "@maplibre/maplibre-react-native";
 
 import mapStyle from "../constants/map-style.json";
-import type { LatLng } from "../config/routes";
+import { useCurrentPosition } from "../hooks/useCurrentPosition";
 import { toLngLat } from "../lib/geo";
 
 // Same style as the walk map, minus every text/icon (symbol) layer.
@@ -19,22 +17,7 @@ const NO_LABELS: StyleSpecification = {
 };
 
 export default function CoverMap() {
-  const [here, setHere] = useState<LatLng | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted" || cancelled) return;
-      const pos =
-        (await Location.getLastKnownPositionAsync().catch(() => null)) ??
-        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null));
-      if (pos && !cancelled) setHere({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { position: here } = useCurrentPosition();
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

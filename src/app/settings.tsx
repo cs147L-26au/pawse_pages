@@ -1,17 +1,15 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import ComingSoonPopup from "../components/ComingSoonPopup";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { colors, fonts } from "../constants/theme";
+import { deleteAllReflections } from "../lib/db";
 import { displayCapsOffset } from "../lib/fontMetrics";
-import { setTextSize, useTextSize, type TextSize } from "../lib/textSize";
-
-type Distance = "miles" | "km";
-type ReflectionMode = "writing" | "speaking";
+import { setTextSize, type TextSize } from "../lib/textSize";
+import { setSettings, useSettings, type DistanceUnit, type ReflectStart } from "../state/settings";
 
 const TEXT_SIZE_GLYPH: Record<TextSize, number> = { small: 13, medium: 17.5, large: 22 };
 
@@ -19,14 +17,35 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  // Local placeholder state; move to a shared store when other screens need it.
-  const [spokenDirections, setSpokenDirections] = useState(true);
-  const [buzzAtCheckpoints, setBuzzAtCheckpoints] = useState(true);
-  const [distance, setDistance] = useState<Distance>("miles");
-  const [reflectionMode, setReflectionMode] = useState<ReflectionMode>("writing");
-  const textSize = useTextSize(); // shared: changes text size across the walk + pages
-  const [comingSoon, setComingSoon] = useState<string | null>(null);
-  const [keepRecordings, setKeepRecordings] = useState(true);
+  // Shared with the paired phone (src/state/settings.ts).
+  const { spokenDirections, buzzAtCheckpoints, distance, reflectStart, textSize, keepRecordings } = useSettings();
+  const [deleting, setDeleting] = useState(false);
+
+  // Hides every reflection from Past Pages (see deleteAllReflections in lib/db.ts).
+  const confirmDelete = () =>
+    Alert.alert(
+      "Delete all reflections?",
+      "Every saved reflection will be removed from Past Pages. This can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete all",
+          style: "destructive",
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              const n = await deleteAllReflections();
+              Alert.alert("Reflections deleted", n === 1 ? "1 reflection was deleted." : `${n} reflections were deleted.`);
+            } catch (e) {
+              console.warn("[settings] delete reflections failed", e);
+              Alert.alert("Couldn't delete your reflections", "Check your internet connection and try again.");
+            } finally {
+              setDeleting(false);
+            }
+          },
+        },
+      ],
+    );
 
   return (
     <View style={{ flex: 1 }}>
@@ -53,20 +72,20 @@ export default function SettingsScreen() {
         title="Spoken directions"
         subtitle="Hear turns so you can keep the book closed"
         value={spokenDirections}
-        onChange={setSpokenDirections}
+        onChange={(v) => setSettings({ spokenDirections: v })}
         tight
       />
       <ToggleRow
         title="Buzz at checkpoints"
         subtitle="A gentle vibration when you arrive"
         value={buzzAtCheckpoints}
-        onChange={setBuzzAtCheckpoints}
+        onChange={(v) => setSettings({ buzzAtCheckpoints: v })}
       />
       <Row title="Distance">
         <SegmentedControl
           segmentWidth={70.75}
           value={distance}
-          onChange={setDistance}
+          onChange={(v: DistanceUnit) => setSettings({ distance: v })}
           options={[
             { value: "miles", label: "MILES" },
             { value: "km", label: "KM" },
@@ -80,8 +99,8 @@ export default function SettingsScreen() {
       <Row title="Start reflections by" tight>
         <SegmentedControl
           segmentWidth={85.75}
-          value={reflectionMode}
-          onChange={setReflectionMode}
+          value={reflectStart}
+          onChange={(v: ReflectStart) => setSettings({ reflectStart: v })}
           options={[
             { value: "writing", label: "WRITING" },
             { value: "speaking", label: "SPEAKING" },
@@ -124,14 +143,16 @@ export default function SettingsScreen() {
         title="Keep voice recordings"
         subtitle="Save the audio along with your transcript"
         value={keepRecordings}
-        onChange={setKeepRecordings}
+        onChange={(v) => setSettings({ keepRecordings: v })}
         tight
       />
 
       <Pressable
         accessibilityRole="button"
-        onPress={() => setComingSoon("Deleting reflections")}
-        style={({ pressed }) => [styles.deleteLink, pressed && styles.pressed]}
+        onPress={confirmDelete}
+        disabled={deleting}
+        accessibilityState={{ disabled: deleting }}
+        style={({ pressed }) => [styles.deleteLink, (pressed || deleting) && styles.pressed]}
       >
         <Text style={styles.deleteText}>Delete all reflections...</Text>
       </Pressable>
@@ -143,7 +164,6 @@ export default function SettingsScreen() {
         <Text style={styles.doneText}>DONE</Text>
       </Pressable>
     </ScrollView>
-    {comingSoon && <ComingSoonPopup feature={comingSoon} onClose={() => setComingSoon(null)} />}
     </View>
   );
 }

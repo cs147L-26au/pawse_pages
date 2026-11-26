@@ -45,11 +45,19 @@ export const colors = {
   black: "#000000",
 } as const;
 
+/** A "#RRGGBB" colour at opacity a, as "rgba(r,g,b,a)". */
+export function alpha(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 export const overlay = {
   walkScrim: "rgba(30,26,25,0.45)", // Task 1 pop-ups over the map
   tutorialScrim: "rgba(0,0,0,0.7)", // Customize tutorial
   whiteVeil: "rgba(255,255,255,0.65)",
   pawRing: "rgba(222,236,182,0.7)",
+  mapScrim: alpha(colors.ink, 0.78), // dims the Preferences map under the route and markers
+  snapDot: alpha(colors.brown, 0.7), // allowed end points while dragging the end pin (shown on the undimmed map)
 } as const;
 
 export const opacity = { disabled: 0.4, dimmed: 0.5 } as const;
@@ -71,6 +79,7 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = {
   none: 0,
   control: 2, // compact actions, Past Pages filter triggers, saved entry cards
+  action: 3, // Home PREFERENCES button and Preferences actions (-5, <, BACK, ...)
   letter: 6, // letter cards
   card: 8, // Draw/Speak choice cards
   home: 10, // Go card, document button
@@ -96,6 +105,19 @@ export const size = {
   footerHeight: 173, // walk footer reference panel
   switchW: 52, switchH: 30, switchThumb: 24,
   collectedTag: 48, // collected tag height
+  minFitHeight: 120, // least map height left for the fitted route on Preferences
+  endPinW: 30, endPinH: 40, // Preferences map end pin (lime teardrop)
+  hintPin: 22, // inline end pin in the map instructions (shrinks to fit the line at Small text)
+  snapDot: 8, // allowed end-point dots while dragging the end pin
+} as const;
+
+// ── Motion (springs built in src/lib/motion.ts) ─────────────────────────
+// SwiftUI-style springs: `response` = seconds per oscillation; critically
+// damped (no bounce) unless a fast flick earns a subtle one.
+export const motion = {
+  response: 0.35, // brisk UI transitions (settle well under ~400 ms)
+  flickBounce: 0.82, // damping fraction after a fast flick (subtle overshoot)
+  flickVelocity: 1200, // px/s: faster than this counts as a flick
 } as const;
 
 // ── Shadows (black 50%; offset/blur 1/5, 1/10, 4/30) ──────────────────────
@@ -108,6 +130,11 @@ export const shadow = {
   control: makeShadow(1, 5, 2),
   card: makeShadow(1, 10, 4),
   popup: makeShadow(4, 30, 12),
+  // Home PREFERENCES button and Preferences actions: softer than `control`
+  action: Platform.select<ViewStyle>({
+    ios: { shadowColor: colors.black, shadowOpacity: 0.15, shadowOffset: { width: 0, height: 4 }, shadowRadius: 6 },
+    default: { elevation: 8 },
+  }) ?? {},
 } as const;
 
 // ── Text styles (Handoff.md typography table) ─────────────────────────────
@@ -134,6 +161,21 @@ export const text = {
   button: { fontFamily: fonts.sansBold, fontSize: 13, lineHeight: 16, letterSpacing: 1.2, textTransform: "uppercase" },
   buttonCompact: { fontFamily: fonts.sansBold, fontSize: 13, lineHeight: 16, letterSpacing: 1.2, textTransform: "uppercase" },
   link: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 16, textDecorationLine: "underline" },
+  // Action buttons (ActionButton): PREFERENCES on Home is `actionLarge`.
+  // No lineHeight, so labels stay centered exactly as the Home button had them.
+  action: { fontFamily: fonts.sansBold, fontSize: 20, letterSpacing: 1, color: colors.white },
+  actionLarge: { fontFamily: fonts.sansBold, fontSize: 24, letterSpacing: 1, color: colors.white },
+  // Preferences sheet headings: LOOP ROUTE?, TOTAL TIME, WALK TYPE, 15 MIN
+  prefHeading: {
+    fontFamily: fonts.sansBold, fontSize: 20, lineHeight: 24, letterSpacing: 1.5,
+    textTransform: "uppercase", color: colors.ink,
+  },
+  // Preferences map instructions (PINCH/ZOOM TO MOVE AROUND, ...)
+  mapHint: {
+    fontFamily: fonts.sansBold, fontSize: 20, lineHeight: 26, letterSpacing: 1,
+    textTransform: "uppercase", textAlign: "center", color: colors.white,
+  },
+  cardDescription: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.ink }, // walk type card
   // Walk footer
   footerCaption: {
     fontFamily: fonts.sansBold, fontSize: 12, lineHeight: 14, letterSpacing: 1.2,
