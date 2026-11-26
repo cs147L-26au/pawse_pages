@@ -5,8 +5,8 @@
 // State lives in src/state/walkSession.tsx (shared with the right page).
 // Styling follows Jia's final design system (src/constants/theme.ts).
 
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, Vibration, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -25,6 +25,11 @@ import { useActiveEntries, useWalkSession } from "../state/walkSession";
 import WalkMap from "../components/WalkMap";
 import WalkFooter from "../components/WalkFooter";
 import WalkSummary from "../components/WalkSummary";
+import DirectionsBanner from "../components/DirectionsBanner";
+import { useTurnByTurn } from "../hooks/useTurnByTurn";
+import { speechStage, spokenDirection, type SpeechStage } from "../lib/directions";
+import { say, stopSpeaking } from "../lib/speech";
+import * as haptics from "../lib/haptics";
 import DevPageSwitch from "../components/DevPageSwitch";
 import Button from "../components/ui/Button";
 import IconButton from "../components/ui/IconButton";
@@ -63,11 +68,65 @@ export default function WalkScreen() {
   const { status, current, walked, distance, skipToNext } = useWalkTracker(
     route.checkpoints,
     (checkpoint, index) => {
-      if (getSettings().buzzAtCheckpoints) Vibration.vibrate(); // Settings → Buzz at checkpoints
+      haptics.checkpoint(); // Settings → Buzz at checkpoints
       dispatch({ type: "arrive", checkpointId: checkpoint.id, index });
     },
     state.startedAt,
   );
+
+  // No location (Simulator without a location, Location off, or GPS too slow):
+  // after 8 s, show the walk from its start point instead of spinning forever.
+  // You can still walk it with the demo long-press on the footer.
+  const [noGps, setNoGps] = useState(false);
+  useEffect(() => {
+    if (status === "tracking") return setNoGps(false);
+    if (status === "denied" || status === "error") return setNoGps(true);
+    const t = setTimeout(() => setNoGps(true), 8000);
+    return () => clearTimeout(t);
+  }, [status]);
+  const here = current ?? (noGps ? route.start.coordinate : null);
+
+  // Turn-by-turn directions: the banner up top + spoken directions (audio button).
+  const navPoints = useMemo(
+    () => [route.start.coordinate, ...route.checkpoints.map((c) => c.coordinate)],
+    [route],
+  );
+  const turn = useTurnByTurn(navPoints, current, state.reachedCount);
+  const turnCheckpointId = turn ? route.checkpoints[turn.maneuver.leg]?.id : undefined;
+  // Spoken directions, like a calm walking guide: once when a turn comes up
+  // (far: "keep walking for…", soon: "in about 50 meters…"), and once more as
+  // you reach it ("turn right here"). Never repeats a stage it already said.
+  const spoken = useRef<{ index: number; stage: SpeechStage } | null>(null);
+  useEffect(() => {
+    if (!turn || !audioOn || state.phase !== "walking") return;
+    const stage = speechStage(turn.meters);
+    const order: SpeechStage[] = ["far", "soon", "now"];
+    const last = spoken.current;
+    if (last?.index === turn.index && order.indexOf(stage) <= order.indexOf(last.stage)) return;
+    spoken.current = { index: turn.index, stage };
+    say(spokenDirection(turn.maneuver, turn.meters, settings.distance, turnCheckpointId, stage));
+  }, [turn, audioOn, state.phase, settings.distance, turnCheckpointId]);
+  useEffect(() => { if (!audioOn) stopSpeaking(); }, [audioOn]);
+
+  // Haptic turn cues (book closed, sound off): a soft tap when a turn comes up,
+  // then 2 taps for right / 3 for left as you reach it. Settings → Buzz.
+  const tapped = useRef<{ index: number; stage: SpeechStage } | null>(null);
+  useEffect(() => {
+    if (!turn || state.phase !== "walking" || turn.maneuver.type === "arrive" || turn.maneuver.type === "depart") return;
+    const stage = speechStage(turn.meters);
+    if (stage === "far") return;
+    const last = tapped.current;
+    if (last?.index === turn.index && (last.stage === "now" || stage === "soon")) return;
+    tapped.current = { index: turn.index, stage };
+    if (stage === "soon") haptics.turnSoon();
+    else haptics.turnNow(turn.maneuver.modifier);
+  }, [turn, state.phase]);
+
+  // Walk complete: a success buzz.
+  useEffect(() => {
+    if (state.phase === "finished") haptics.walkComplete();
+  }, [state.phase]);
+  useEffect(() => () => stopSpeaking(), []);
 
   useEffect(() => {
     if (current && !demoStart && unset) setDemoStart(current);
@@ -87,7 +146,7 @@ export default function WalkScreen() {
         : { type },
     );
 
-  if (status === "loading") {
+  if (status === "loading" && !noGps) {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.brown} />
@@ -95,7 +154,7 @@ export default function WalkScreen() {
       </View>
     );
   }
-  if (status === "denied" || status === "error" || !current) {
+  if (!here) {
     return (
       <View style={styles.center}>
         <Text style={[text.body, { textAlign: "center" }]}>
@@ -116,7 +175,16 @@ export default function WalkScreen() {
 
   return (
     <View style={styles.screen}>
-      <WalkMap route={route} path={path} walked={walked} reachedCount={state.reachedCount} center={current} current={current} />
+      <WalkMap route={route} path={path} walked={walked} reachedCount={state.reachedCount} center={here} current={here} />
+
+      {/* No location: say so, and how to walk anyway */}
+      {!current && !finished && state.phase === "walking" && (
+        <View style={[styles.noGps, { bottom: footerSpace + space.lg }]} pointerEvents="none">
+          <Text style={[text.caption, { color: colors.white, textAlign: "center" }]}>
+            No location yet. Hold the footer to walk to the next checkpoint.
+          </Text>
+        </View>
+      )}
 
       {/* Top-left: ✕ end walk (63 at walk start, 56 in progress) + collected tag */}
       {!finished && (
@@ -124,6 +192,13 @@ export default function WalkScreen() {
           <IconButton kind="close" large={state.phase === "intro"} accessibilityLabel="End walk"
             onPress={() => dispatch({ type: "openOverlay", overlay: "endWalk" })} />
           {showTag && state.letter && <CollectedTag letter={state.letter} />}
+        </View>
+      )}
+
+      {/* Top-middle: next turn, between the ✕ and the audio button */}
+      {!finished && !showTag && state.phase === "walking" && turn && (
+        <View style={[styles.directions, { top }]} pointerEvents="box-none">
+          <DirectionsBanner turn={turn} unit={settings.distance} checkpointId={turnCheckpointId} />
         </View>
       )}
 
@@ -181,7 +256,7 @@ export default function WalkScreen() {
       {state.phase === "letters" && letters && (
         <Popup title={`Checkpoint ${cp}`} subtitle="Two letters arrived! Tap to choose.">
           {letters.map((l) => (
-            <LetterCard key={l.id} letter={l} onPress={() => dispatch({ type: "chooseLetter", letter: l })} />
+            <LetterCard key={l.id} letter={l} onPress={() => { haptics.tick(); dispatch({ type: "chooseLetter", letter: l }); }} />
           ))}
           <PopupActions>
             <Text style={[text.link, { color: colors.white }]} accessibilityRole="button"
@@ -212,8 +287,9 @@ export default function WalkScreen() {
       {finished && (
         <WalkSummary
           routeName={baseRoute.name}
+          start={route.start.coordinate}
+          end={plan?.endsInLoop ? null : route.checkpoints[route.checkpoints.length - 1]?.coordinate ?? null}
           minutes={Math.max(1, Math.round(((state.endedAt ?? Date.now()) - state.startedAt) / 60000))}
-          plannedMinutes={plannedMinutes}
           walkType={walkType}
           meters={distance}
           unit={settings.distance}
@@ -255,6 +331,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.md, padding: space.xl, backgroundColor: colors.cream },
   topBar: { position: "absolute", left: space.lg, right: 96, flexDirection: "row", alignItems: "center", gap: space.md },
+  noGps: {
+    position: "absolute", alignSelf: "center", backgroundColor: "rgba(66,53,49,0.85)",
+    paddingVertical: 6, paddingHorizontal: 12, borderRadius: 2,
+  },
+  directions: { position: "absolute", left: space.lg + size.iconButton + space.sm, right: space.lg + size.iconButton + space.sm },
   rightControls: { position: "absolute", right: space.lg, alignItems: "center", gap: space.md },
   promptArea: { position: "absolute", left: space.lg, right: space.lg, gap: space.md, alignItems: "stretch" },
   mapLink: {

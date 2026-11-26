@@ -13,12 +13,13 @@
 //   finished       → every reflection from this walk
 
 import { useEffect, type ReactNode } from "react";
-import { ImageBackground, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ImageBackground, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, radius, space } from "../constants/theme";
 import { useText } from "../lib/textSize";
+import * as haptics from "../lib/haptics";
 import { useSettings } from "../state/settings";
 import { entryFromDraft, useActiveEntries, useWalkSession, type Draft } from "../state/walkSession";
 import Button from "../components/ui/Button";
@@ -164,11 +165,23 @@ function DraftView({ draft, n, hasEarlier }: { draft: Draft; n: number; hasEarli
         <View style={{ flex: 1, justifyContent: "space-between", gap: space.md }}>
           {/* Reflection content and transcript: muted hint, then your words, live */}
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.sm }}>
-            <Text style={text.caption}>Your words appear as you talk.</Text>
-            {!!draft.transcript && (
-              <Text style={[text.body, { fontSize: text.body.fontSize + 2, lineHeight: (text.body.lineHeight ?? 24) + 4 }]}
+            <Text style={text.caption}>
+              {!draft.recording && draft.transcript ? "Tap your words to fix anything." : "Your words appear as you talk."}
+            </Text>
+            {!!draft.transcript && (draft.recording ? (
+              <Text style={[text.body, transcriptStyle(text.body)]}
                 accessibilityLiveRegion="polite">{draft.transcript}</Text>
-            )}
+            ) : (
+              // Edit the transcript once recording stops (heuristic eval: fix transcription mistakes)
+              <TextInput
+                value={draft.transcript}
+                onChangeText={(t) => dispatch({ type: "patchDraft", mode: "speak", patch: { transcript: t } })}
+                multiline
+                scrollEnabled={false}
+                accessibilityLabel="Edit your transcript"
+                style={[text.body, transcriptStyle(text.body), { padding: 0 }]}
+              />
+            ))}
           </ScrollView>
           <SpeakRecorder
             transcript={draft.transcript}
@@ -182,7 +195,7 @@ function DraftView({ draft, n, hasEarlier }: { draft: Draft; n: number; hasEarli
         <Button label="Undo" icon="undo" variant="rose" size="compact" disabled={!canUndo} onPress={() => dispatch({ type: "undo" })} />
         <Button label="Save" variant="dark" size="compact" disabled={!canSave}
           onPress={() => state.activeCheckpoint &&
-            dispatch({ type: "save", entry: entryFromDraft(draft, state.activeCheckpoint) })} />
+            (haptics.saved(), dispatch({ type: "save", entry: entryFromDraft(draft, state.activeCheckpoint) }))} />
       </View>
     </View>
   );
@@ -199,6 +212,12 @@ function Divider({ label }: { label: string }) {
     </View>
   );
 }
+
+// The transcript reads a little larger than body copy.
+const transcriptStyle = (b: { fontSize?: number; lineHeight?: number }) => ({
+  fontSize: (b.fontSize ?? 16) + 2,
+  lineHeight: (b.lineHeight ?? 24) + 4,
+});
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.white },

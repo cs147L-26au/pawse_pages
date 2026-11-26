@@ -103,3 +103,16 @@ test("pointsAlongPath", () => {
   assert.deepEqual(pointsAlongPath([START], [0.5]), [START]);
   assert.deepEqual(pointsAlongPath([], [0.5]), []);
 });
+
+test("removeSpurs drops an out-and-back dead end but keeps a loop", async () => {
+  const { removeSpurs } = await import("./routePlanning.ts");
+  const at = (n: number, e: number) => ({ latitude: 37.4 + n / 111320, longitude: -122.16 + e / 88000 });
+  // East 200 m, then a 100 m spur north and back, then on east 200 m.
+  const spur = [at(0, 0), at(0, 100), at(0, 200), at(50, 200), at(100, 200), at(50, 200), at(0, 200), at(0, 300), at(0, 400)];
+  const cleaned = removeSpurs(spur);
+  assert.ok(!cleaned.some((p) => p.latitude > 37.4 + 60 / 111320), "spur removed");
+  assert.equal(cleaned[cleaned.length - 1], spur[spur.length - 1]);
+  // A square loop back to the start stays whole.
+  const loop = [at(0, 0), at(0, 100), at(100, 100), at(100, 0), at(0, 0)];
+  assert.equal(removeSpurs(loop).length, loop.length);
+});

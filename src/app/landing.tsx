@@ -10,6 +10,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "rea
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CoverMap from "../components/CoverMap";
+import OnboardingPopup from "../components/OnboardingPopup";
 import { DevButton } from "../components/DevButton";
 import ActionButton from "../components/ui/ActionButton";
 import { DEFAULT_PREFERENCES } from "../config/preferences";
@@ -191,6 +192,7 @@ export default function LandingScreen() {
           </Pressable>
         </View>
       </View>
+      <OnboardingPopup />
     </View>
   );
 }
