@@ -36,6 +36,7 @@ import Button from "../components/ui/Button";
 import IconButton from "../components/ui/IconButton";
 import { Hairline, Popup, PopupActions, PopupCard, TintNote } from "../components/ui/Popup";
 import { CollectedTag, LetterCard, PromptPin } from "../components/ui/Letters";
+import { FadeUp } from "../components/ui/Motion";
 import HowItWorksPopup from "../components/HowItWorksPopup";
 
 export default function WalkScreen() {
@@ -259,8 +260,11 @@ export default function WalkScreen() {
 
       {state.phase === "letters" && letters && (
         <Popup title={`Checkpoint ${cp}`} subtitle="Two letters arrived! Tap to choose.">
-          {letters.map((l) => (
-            <LetterCard key={l.id} letter={l} onPress={() => { haptics.tick(); dispatch({ type: "chooseLetter", letter: l }); }} />
+          {/* The two letters arrive one after the other; tapping one opens its envelope */}
+          {letters.map((l, i) => (
+            <FadeUp key={l.id} delay={150 + i * 140} distance={24}>
+              <LetterCard letter={l} onPress={() => dispatch({ type: "chooseLetter", letter: l })} />
+            </FadeUp>
           ))}
           <PopupActions>
             <Text style={[text.link, { color: colors.white }]} accessibilityRole="button"
@@ -271,6 +275,8 @@ export default function WalkScreen() {
 
       {state.phase === "letterOpen" && state.letter && (
         <Popup>
+          {/* The letter unfolds up out of the envelope */}
+          <FadeUp distance={28}>
           <PopupCard>
             <Text style={text.letterTitle} accessibilityRole="header">{state.letter.title}</Text>
             <Hairline />
@@ -278,6 +284,7 @@ export default function WalkScreen() {
             <Hairline />
             <TintNote>{state.letter.prompt}</TintNote>
           </PopupCard>
+          </FadeUp>
           <PopupActions>
             <Button label="Continue" variant="white" size="compact" onPress={() => dispatch({ type: "startReflecting" })} />
             <Text style={[text.link, { color: colors.white }]} accessibilityRole="button"
