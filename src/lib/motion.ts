@@ -26,6 +26,25 @@ export function spring(response: number = motion.response, dampingFraction = 1) 
   };
 }
 
+/**
+ * Apple's SwiftUI spring presets (duration 0.5 s; dampingFraction = 1 - bounce),
+ * for values that run 0 → 1 (opacity, scale, progress). Their rest thresholds
+ * are tiny, so the spring settles all the way instead of snapping at the end.
+ *   smooth: no bounce (.smooth) · snappy: a hint of bounce (.snappy)
+ *   bouncy: a visible bounce (.bouncy) · press: quick, for touch-down
+ */
+export const unitSpring = (response: number, dampingFraction = 1) => ({
+  ...spring(response, dampingFraction),
+  restDisplacementThreshold: 0.001,
+  restSpeedThreshold: 0.001,
+});
+export const appleSpring = {
+  smooth: unitSpring(0.5, 1),
+  snappy: unitSpring(0.5, 0.85),
+  bouncy: unitSpring(0.5, 0.7),
+  press: unitSpring(0.25, 1),
+} as const;
+
 /** Critically damped normally; a subtle bounce only after a fast flick (px/s). */
 export function springForVelocity(velocity: number) {
   return spring(motion.response, Math.abs(velocity) > motion.flickVelocity ? motion.flickBounce : 1);

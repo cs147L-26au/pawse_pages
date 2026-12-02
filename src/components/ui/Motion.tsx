@@ -1,5 +1,6 @@
 // src/components/ui/Motion.tsx — small, reusable animations (built-in Animated,
-// native driver, so no rebuild needed). Every one snaps to its end state when
+// native driver, so no rebuild needed), all on Apple's SwiftUI springs
+// (appleSpring in src/lib/motion.ts). Every one snaps to its end state when
 // the system "Reduce Motion" setting is on (useReducedMotion).
 //
 //   <FadeUp delay={120}>…</FadeUp>            fade + rise in on mount
@@ -12,24 +13,25 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 
-import { spring, useReducedMotion } from "../../lib/motion";
+import { appleSpring, useReducedMotion } from "../../lib/motion";
 
 type Wrap = { children?: ReactNode; style?: StyleProp<ViewStyle> };
 
-const EASE_OUT = Easing.out(Easing.cubic);
-
 /** Fades in and rises `distance` px, after `delay` ms. Runs once, on mount. */
-export function FadeUp({ children, style, delay = 0, distance = 12, duration = 320 }: Wrap & {
-  delay?: number; distance?: number; duration?: number;
+export function FadeUp({ children, style, delay = 0, distance = 12 }: Wrap & {
+  delay?: number; distance?: number;
 }) {
   const reduced = useReducedMotion();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reduced) { v.setValue(1); return; }
-    const anim = Animated.timing(v, { toValue: 1, duration, delay, easing: EASE_OUT, useNativeDriver: true });
+    const anim = Animated.sequence([
+      Animated.delay(delay),
+      Animated.spring(v, { toValue: 1, ...appleSpring.smooth, useNativeDriver: true }),
+    ]);
     anim.start();
     return () => anim.stop();
-  }, [reduced, v, delay, duration]);
+  }, [reduced, v, delay]);
   const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] });
   return <Animated.View style={[style, { opacity: v, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
@@ -54,7 +56,7 @@ export function Stamp({ children, style, play, onMount = false, delay = 0 }: Wra
     v.setValue(0);
     const anim = Animated.sequence([
       Animated.delay(delay),
-      Animated.spring(v, { toValue: 1, ...spring(0.45, 0.5), useNativeDriver: true }),
+      Animated.spring(v, { toValue: 1, ...appleSpring.bouncy, useNativeDriver: true }),
     ]);
     anim.start();
     return () => { anim.stop(); v.setValue(1); };
@@ -77,7 +79,7 @@ export function PageTurn({ children, style, pageKey }: Wrap & { pageKey: string 
     if (first.current) { first.current = false; return; }
     if (reduced) { v.setValue(1); return; }
     v.setValue(0);
-    const anim = Animated.timing(v, { toValue: 1, duration: 380, easing: EASE_OUT, useNativeDriver: true });
+    const anim = Animated.spring(v, { toValue: 1, ...appleSpring.smooth, useNativeDriver: true });
     anim.start();
     return () => { anim.stop(); v.setValue(1); };
   }, [pageKey, reduced, v]);
@@ -117,7 +119,8 @@ export function usePressScale(to = 0.96) {
   const scale = useRef(new Animated.Value(1)).current;
   const go = (toValue: number) => {
     if (reduced) { scale.setValue(1); return; }
-    Animated.spring(scale, { toValue, ...spring(0.3, toValue === 1 ? 0.6 : 1), useNativeDriver: true }).start();
+    // Down fast and flat; back up with Apple's bouncy spring.
+    Animated.spring(scale, { toValue, ...(toValue === 1 ? appleSpring.bouncy : appleSpring.press), useNativeDriver: true }).start();
   };
   return {
     style: { transform: [{ scale }] },
@@ -133,8 +136,8 @@ export function useBump(trigger: string | null) {
   useEffect(() => {
     if (trigger == null || reduced) return;
     const anim = Animated.sequence([
-      Animated.timing(v, { toValue: 1.15, duration: 140, easing: EASE_OUT, useNativeDriver: true }),
-      Animated.spring(v, { toValue: 1, ...spring(0.35, 0.55), useNativeDriver: true }),
+      Animated.spring(v, { toValue: 1.15, ...appleSpring.press, useNativeDriver: true }),
+      Animated.spring(v, { toValue: 1, ...appleSpring.bouncy, useNativeDriver: true }),
     ]);
     anim.start();
     return () => anim.stop();

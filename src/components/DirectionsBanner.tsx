@@ -5,11 +5,11 @@
 
 import { Feather } from "@expo/vector-icons";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fonts, radius, shadow, space, text as baseText } from "../constants/theme";
 import { directionIcon, distanceWords, instruction, speechStage, streetLine } from "../lib/directions";
-import { useReducedMotion } from "../lib/motion";
+import { appleSpring, useReducedMotion } from "../lib/motion";
 import { useBump } from "./ui/Motion";
 import type { NextTurn } from "../hooks/useTurnByTurn";
 import type { DistanceUnit } from "../state/settings";
@@ -29,7 +29,7 @@ export default function DirectionsBanner({ turn, unit, checkpointId }: Props) {
   useLayoutEffect(() => {
     if (reduced) { drop.setValue(1); return; }
     drop.setValue(0);
-    const anim = Animated.timing(drop, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    const anim = Animated.spring(drop, { toValue: 1, ...appleSpring.snappy, useNativeDriver: true });
     anim.start();
     return () => { anim.stop(); drop.setValue(1); };
   }, [turn.index, reduced, drop]);
