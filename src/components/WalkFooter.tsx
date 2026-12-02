@@ -17,6 +17,7 @@ import { colors, radius, shadow, size, space, text as baseText } from "../consta
 import { formatMinutes, spokenMinutes } from "../lib/formatTime";
 import { useText } from "../lib/textSize";
 import { Paw } from "./ui/Letters";
+import { Stamp } from "./ui/Motion";
 
 type Props = {
   checkpointIds: string[]; // ["A","B","C","D"]
@@ -54,9 +55,12 @@ export default function WalkFooter({
             return (
               <Fragment key={id}>
                 <View style={[styles.segment, done && styles.segmentDone]} />
-                <View style={[styles.marker, done && styles.markerDone]}>
-                  <Text style={[text.barLetter, done && { color: colors.ink }]}>{id}</Text>
-                </View>
+                {/* Stamps down like a wax seal the moment you reach it */}
+                <Stamp play={done}>
+                  <View style={[styles.marker, done && styles.markerDone]}>
+                    <Text style={[text.barLetter, done && { color: colors.ink }]}>{id}</Text>
+                  </View>
+                </Stamp>
               </Fragment>
             );
           })}
