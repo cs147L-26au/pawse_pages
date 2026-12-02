@@ -11,9 +11,9 @@ import { Feather } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { colors, opacity, radius, shadow, space } from "../../constants/theme";
+import { colors, fonts, opacity, radius, shadow, space } from "../../constants/theme";
 import type { PastReflection } from "../../lib/db";
-import { cardTitle, defaultTitle, formatStamp } from "../../lib/pastPagesText";
+import { cardTitle, checkpointLetter, defaultTitle, formatStamp } from "../../lib/pastPagesText";
 import { useText } from "../../lib/textSize";
 import { DrawingThumb } from "../reflect/DrawPad";
 import Button from "../ui/Button";
@@ -80,6 +80,51 @@ export default function ReflectionCard({ reflection: r, expanded, dimmed, onPres
       )}
     </Pressable>
   );
+}
+
+/** Google Keep–style tile for the two-column grid: tinted by walk type,
+ *  checkpoint seal, the card's title, a few lines (or the drawing), the date.
+ *  Same fonts as the list card (letter titles in DM Serif, body in Source
+ *  Serif, captions in Sen). Tap → the full card above the grid. */
+export function KeepCard({ reflection: r, dimmed, onPress }: { reflection: PastReflection; dimmed: boolean; onPress: () => void }) {
+  const text = useText();
+  const title = cardTitle(r);
+  const letter = checkpointLetter(r.checkpoint);
+  const drawing = r.mode === "drawing";
+  const walkType = r.walk?.walk_type ?? null;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${formatStamp(r.created_at)}`}
+      accessibilityHint="Opens this reflection"
+      style={[styles.keep, { backgroundColor: drawing ? colors.white : tintFor(walkType) }, drawing && styles.keepDrawing, dimmed && styles.dimmed]}
+    >
+      <View style={styles.keepTop}>
+        <Text style={[text.overline, styles.keepType]} numberOfLines={1}>{(walkType ?? "Walk").toUpperCase()}</Text>
+        {!!letter && <View style={styles.seal}><Text style={styles.sealText}>{letter}</Text></View>}
+      </View>
+      <Text style={text.cardTitle} numberOfLines={3}>{title}</Text>
+      {drawing
+        ? <DrawingThumb strokes={r.strokes ?? []} height={96} />
+        : <Text style={text.bodySmall} numberOfLines={6}>{r.text}</Text>}
+      <View style={styles.keepBottom}>
+        <Text style={text.caption} numberOfLines={1}>{formatStamp(r.created_at).split(",")[0]}</Text>
+        <Feather name={drawing ? "edit-2" : "mic"} size={13} color={colors.gray} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** Card tint by walk type (design-system surfaces). */
+function tintFor(walkType: string | null): string {
+  switch (walkType) {
+    case "Reflective": return colors.green;
+    case "Steady": return colors.creek;
+    case "Gentle": return colors.sand;
+    case "Brisk": return colors.tint;
+    default: return colors.cream;
+  }
 }
 
 /** The reflection itself: transcript / text, or the drawing. */
@@ -168,4 +213,11 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
   },
   editActions: { flexDirection: "row", gap: space.sm, marginTop: space.xs },
+  keep: { borderRadius: radius.card, padding: space.md, gap: space.sm, ...shadow.card },
+  keepDrawing: { borderWidth: 1, borderColor: colors.borderSoft },
+  keepTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.xs },
+  keepType: { flex: 1, fontSize: 10, color: colors.brown },
+  keepBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  seal: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.sealRed, alignItems: "center", justifyContent: "center" },
+  sealText: { fontFamily: fonts.serif, fontSize: 12, color: colors.white },
 });

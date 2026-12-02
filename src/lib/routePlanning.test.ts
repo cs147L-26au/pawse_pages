@@ -25,9 +25,9 @@ test("checkpointCount", () => {
   assert.deepEqual([5, 10, 15, 20, 30, 60, 300].map(checkpointCount), [1, 2, 2, 3, 4, 8, 40]);
 });
 test("walkingBudget", () => {
-  assert.deepEqual(walkingBudget(5), { min: 1, max: 2 });
-  assert.deepEqual(walkingBudget(10), { min: 1, max: 4 });
-  assert.deepEqual(walkingBudget(15), { min: 5, max: 9 });
+  assert.deepEqual(walkingBudget(5), { min: 3, max: 4 });
+  assert.deepEqual(walkingBudget(10), { min: 6, max: 8 });
+  assert.deepEqual(walkingBudget(15), { min: 9, max: 12 });
   // Capped at MAX_CHECKPOINTS (4) reflections: 60 min → 4 checkpoints, not 8.
   assert.deepEqual(walkingBudget(60), { min: 40, max: 48 });
   assert.deepEqual(walkingBudget(300), { min: 280, max: 288 });

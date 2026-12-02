@@ -1,5 +1,5 @@
 // src/config/letters.ts — the two letters waiting at each checkpoint.
-// Content is hard-coded for Sprint 1. TODO(team): finalize letters for B–D.
+// Hard-coded content for the prototype: two letters per checkpoint, A–D.
 
 export type LetterKind = "connection" | "space";
 

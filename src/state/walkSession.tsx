@@ -11,7 +11,7 @@
 // Rule: synced actions carry everything they need (ids, timestamps) so both
 // phones compute the exact same result. Never call Date.now() in the reducer.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 
 import type { Letter } from "../config/letters";
 import { publishAction, subscribeActions } from "../lib/sync";
@@ -155,20 +155,47 @@ export function entryFromDraft(draft: Draft, checkpointId: string): Entry {
     : { id, mode: "speak", transcript: draft.transcript, audioUri: draft.audioUri, durationMs: draft.durationMs, checkpointId };
 }
 
+const LEAVES_CHECKPOINT = new Set<Action["type"]>(["continueWalking", "notNow", "skipReflection", "endWalk"]);
+
+function draftHasContent(d: Draft): boolean {
+  return d.mode === "draw" ? d.strokes.length > 0 : !d.recording && (d.durationMs > 0 || d.transcript.trim().length > 0);
+}
+
 type Ctx = { state: WalkState; dispatch: (a: Action) => void };
 const WalkSessionContext = createContext<Ctx | null>(null);
 
 export function WalkSessionProvider({ children }: { children: ReactNode }) {
   const [state, apply] = useReducer(reducer, Date.now(), initial);
 
+  // Latest state for the autosave below (read inside callbacks).
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
   // Apply here, and send synced actions to the other phone.
   const dispatch = useCallback((a: Action) => {
+    autosaveDraft(a);
     apply(a);
     if (SYNCED.has(a.type)) publishAction(a as SyncedAction);
   }, []);
 
+  // Never lose an unsaved page (heuristic eval, severity 3): if this phone
+  // has a draft with something in it when the walk moves on (Continue, Not
+  // now, Skip, End walk), save it first, as if SAVE had been tapped. The draft
+  // only lives on the right phone, so this runs there for actions from either phone.
+  const autosaveDraft = (next: Action) => {
+    if (!LEAVES_CHECKPOINT.has(next.type)) return;
+    const { draft, activeCheckpoint } = stateRef.current;
+    if (!draft || !activeCheckpoint || !draftHasContent(draft)) return;
+    const save: SyncedAction = { type: "save", entry: entryFromDraft(draft, activeCheckpoint) };
+    apply(save);
+    publishAction(save);
+  };
+
   // Apply what the other phone sends (never re-publish it).
-  useEffect(() => subscribeActions((a) => apply(a)), []);
+  useEffect(() => subscribeActions((a) => {
+    autosaveDraft(a);
+    apply(a);
+  }), []);
 
   const value = useMemo(() => ({ state, dispatch }), [state, dispatch]);
   return <WalkSessionContext.Provider value={value}>{children}</WalkSessionContext.Provider>;

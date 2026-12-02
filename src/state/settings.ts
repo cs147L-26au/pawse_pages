@@ -23,9 +23,9 @@ export type DistanceUnit = "miles" | "km";
 export type ReflectStart = "writing" | "speaking";
 
 export type Settings = {
-  /** Not used yet: spoken turn-by-turn directions aren't built. */
+  /** Spoken turn-by-turn directions on the walk (also the speaker button on the map). */
   spokenDirections: boolean;
-  /** Vibrate the left phone when you reach a checkpoint. */
+  /** Haptic cues on the left phone: turns, checkpoints, walk complete (lib/haptics.ts). */
   buzzAtCheckpoints: boolean;
   distance: DistanceUnit;
   /** Which way a checkpoint's first reflection opens on the right phone. */
