@@ -6,13 +6,14 @@
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CoverMap from "../components/CoverMap";
 import OnboardingPopup from "../components/OnboardingPopup";
 import { DevButton } from "../components/DevButton";
 import ActionButton from "../components/ui/ActionButton";
+import { usePressScale } from "../components/ui/Motion";
 import { DEFAULT_PREFERENCES, type Preferences } from "../config/preferences";
 import { HARDCODED_WALK } from "../config/routes";
 import { colors, fonts, space } from "../constants/theme";
@@ -38,6 +39,7 @@ export default function LandingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const text = useText();
+  const goPress = usePressScale(0.97);
   const { dispatch } = useWalkSession();
   const [starting, setStarting] = useState(false);
   const pairCode = usePairedCode(); // set from the dev menu's "Pair phones"
@@ -194,25 +196,30 @@ export default function LandingScreen() {
             style={styles.preferences}
           />
 
-          <Pressable
-            onPress={onGo}
-            disabled={starting}
-            style={({ pressed }) => [styles.goCard, (pressed || starting) && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel={walkLine ? `Go: start your ${walkLine.replace(/ · /g, ", ")} walk` : "Go: start your walk"}
-            accessibilityState={{ busy: starting, disabled: starting }}
-          >
-            <Text style={styles.goText}>GO</Text>
-            {!starting && walkLine && (
-              <Text style={[text.caption, styles.walkLine]} numberOfLines={1}>{walkLine.toUpperCase()}</Text>
-            )}
-            {starting && (
-              <View style={styles.planning} accessibilityLiveRegion="polite">
-                <ActivityIndicator size="small" color={colors.gray} />
-                <Text style={text.caption}>Planning your walk…</Text>
-              </View>
-            )}
-          </Pressable>
+          {/* Sinks a little while pressed, springs back on release */}
+          <Animated.View style={[styles.goWrap, goPress.style]}>
+            <Pressable
+              onPress={onGo}
+              onPressIn={goPress.onPressIn}
+              onPressOut={goPress.onPressOut}
+              disabled={starting}
+              style={({ pressed }) => [styles.goCard, (pressed || starting) && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={walkLine ? `Go: start your ${walkLine.replace(/ · /g, ", ")} walk` : "Go: start your walk"}
+              accessibilityState={{ busy: starting, disabled: starting }}
+            >
+              <Text style={styles.goText}>GO</Text>
+              {!starting && walkLine && (
+                <Text style={[text.caption, styles.walkLine]} numberOfLines={1}>{walkLine.toUpperCase()}</Text>
+              )}
+              {starting && (
+                <View style={styles.planning} accessibilityLiveRegion="polite">
+                  <ActivityIndicator size="small" color={colors.gray} />
+                  <Text style={text.caption}>Planning your walk…</Text>
+                </View>
+              )}
+            </Pressable>
+          </Animated.View>
         </View>
       </View>
       <OnboardingPopup />
@@ -250,6 +257,7 @@ const styles = StyleSheet.create({
   },
   bottom: { alignItems: "center", paddingHorizontal: 30 },
   preferences: { width: 242, height: 69, marginBottom: 28 },
+  goWrap: { alignSelf: "stretch" },
   goCard: {
     alignSelf: "stretch",
     height: 225,

@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DevButton } from "../components/DevButton";
 import ReflectionCard, { KeepCard, ReflectionBody } from "../components/pastPages/ReflectionCard";
 import Button from "../components/ui/Button";
+import { FadeUp } from "../components/ui/Motion";
 import { colors, space } from "../constants/theme";
 import { getPastReflections, renameReflection, type PastReflection } from "../lib/db";
 import { cardTitle, formatStamp, totalLabel } from "../lib/pastPagesText";
@@ -137,15 +138,17 @@ export default function PastPagesListScreen() {
                 )}
                 {/* Google Keep–style grid: two columns, tiles of different heights */}
                 <View style={styles.grid}>
+                  {/* Cards rise in one after another (newest first), capped so long lists don't wait */}
                   {masonry(items).map((col, c) => (
                     <View key={c} style={styles.column}>
                       {col.map((r) => (
-                        <KeepCard
-                          key={r.id}
-                          reflection={r}
-                          dimmed={expandedId !== null && expandedId !== r.id}
-                          onPress={() => setExpandedId((id) => (id === r.id ? null : r.id))}
-                        />
+                        <FadeUp key={r.id} delay={Math.min(items.indexOf(r), 10) * 50}>
+                          <KeepCard
+                            reflection={r}
+                            dimmed={expandedId !== null && expandedId !== r.id}
+                            onPress={() => setExpandedId((id) => (id === r.id ? null : r.id))}
+                          />
+                        </FadeUp>
                       ))}
                     </View>
                   ))}

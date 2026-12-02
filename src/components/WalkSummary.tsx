@@ -16,6 +16,7 @@ import type { DistanceUnit } from "../state/settings";
 import { useText } from "../lib/textSize";
 import Button from "./ui/Button";
 import { Paw } from "./ui/Letters";
+import { FadeUp, Stamp } from "./ui/Motion";
 import { Popup } from "./ui/Popup";
 
 type Props = {
@@ -44,43 +45,55 @@ export default function WalkSummary({
 
   return (
     <Popup>
-      <View style={styles.badge}><Paw size={28} /></View>
-      <View style={{ gap: 6 }}>
+      {/* Reveal, top to bottom: badge stamps, then each section rises in,
+          then the checkpoint seals stamp one by one. */}
+      <Stamp play onMount style={{ alignSelf: "center" }}>
+        <View style={styles.badge}><Paw size={28} /></View>
+      </Stamp>
+      <FadeUp delay={120} style={{ gap: 6 }}>
         <Text style={text.popupTitle} accessibilityRole="header">Walk complete</Text>
         <Text style={styles.route} numberOfLines={2}>{where.toUpperCase()}</Text>
-      </View>
+      </FadeUp>
 
-      <View style={styles.hero} accessible
-        accessibilityLabel={`${spokenMinutes(minutes)} outside, just for you, on a ${walkType.toLowerCase()} walk`}>
-        <Text style={styles.bigNumber} numberOfLines={1} adjustsFontSizeToFit>{formatMinutes(minutes)}</Text>
-        <Text style={[text.body, styles.heroLine]}>outside, just for you</Text>
-        <Text style={[text.body, styles.heroLine]}>on a {walkType.toUpperCase()} walk</Text>
-      </View>
+      <FadeUp delay={240}>
+        <View style={styles.hero} accessible
+          accessibilityLabel={`${spokenMinutes(minutes)} outside, just for you, on a ${walkType.toLowerCase()} walk`}>
+          <Text style={styles.bigNumber} numberOfLines={1} adjustsFontSizeToFit>{formatMinutes(minutes)}</Text>
+          <Text style={[text.body, styles.heroLine]}>outside, just for you</Text>
+          <Text style={[text.body, styles.heroLine]}>on a {walkType.toUpperCase()} walk</Text>
+        </View>
+      </FadeUp>
 
-      <View style={styles.stats}>
+      <FadeUp delay={360} style={styles.stats}>
         <Stat value={distanceValue(meters, unit)} label={distLabel} />
         <Stat value={`${reflections}`} label={reflections === 1 ? "PAGE" : "PAGES"} />
-      </View>
+      </FadeUp>
 
-      <View style={{ gap: space.sm }}>
+      <FadeUp delay={460} style={{ gap: space.sm }}>
         <Text style={styles.overline}
           accessibilityLabel={`Checkpoints reached: ${reached} of ${checkpoints.length}`}>CHECKPOINTS REACHED</Text>
         <View style={styles.tiles}>
-          {checkpoints.map((c) => (
+          {checkpoints.map((c, i) => (
             <View key={c.id} style={[styles.tile, c.reached ? styles.tileOn : styles.tileOff]}
               accessibilityLabel={`Checkpoint ${c.id} ${c.reached ? "reached" : "not reached"}`}>
-              <View style={[styles.seal, c.reached ? styles.sealOn : styles.sealOff]}>
-                <Text style={styles.sealText}>{c.id}</Text>
-              </View>
+              <Stamp play={c.reached} onMount delay={620 + i * 110}>
+                <View style={[styles.seal, c.reached ? styles.sealOn : styles.sealOff]}>
+                  <Text style={styles.sealText}>{c.id}</Text>
+                </View>
+              </Stamp>
             </View>
           ))}
         </View>
-      </View>
+      </FadeUp>
 
-      <Text style={[text.body, styles.note]}>
-        {reflections > 0 ? "Your pages from today are on the right →" : "Next time, try leaving a page at a checkpoint."}
-      </Text>
-      <Button label="Return to homepage" variant="white" size="compact" fullWidth onPress={onDone} />
+      <FadeUp delay={620 + checkpoints.length * 110}>
+        <Text style={[text.body, styles.note]}>
+          {reflections > 0 ? "Your pages from today are on the right →" : "Next time, try leaving a page at a checkpoint."}
+        </Text>
+      </FadeUp>
+      <FadeUp delay={700 + checkpoints.length * 110}>
+        <Button label="Return to homepage" variant="white" size="compact" fullWidth onPress={onDone} />
+      </FadeUp>
     </Popup>
   );
 }

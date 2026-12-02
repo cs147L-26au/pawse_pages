@@ -30,6 +30,7 @@ import SpeakRecorder from "../components/reflect/SpeakRecorder";
 import EntryCard from "../components/reflect/EntryCard";
 import DevPageSwitch from "../components/DevPageSwitch";
 import HowItWorksPopup from "../components/HowItWorksPopup";
+import { PageTurn } from "../components/ui/Motion";
 
 const PAPER = require("../../assets/images/paper.jpg");
 
@@ -62,6 +63,15 @@ export default function ReflectPage() {
         onPress={() => dispatch({ type: "openOverlay", overlay: "howItWorks" })} />
     </View>
   );
+
+  // Which "page" is showing. A new page turns in from the right (PageTurn).
+  // letterOpen and reflecting count as one page, so tapping CONTINUE on the
+  // left doesn't flip the page mid-drawing.
+  const pageKey = [
+    atCheckpoint ? "checkpoint" : phase,
+    state.activeCheckpoint ?? "",
+    draft ? `draft-${n}` : `entries-${entries.length}`,
+  ].join(":");
 
   let body: ReactNode;
 
@@ -116,7 +126,7 @@ export default function ReflectPage() {
     <ImageBackground source={PAPER} resizeMode="cover" style={styles.page}>
       <View style={[styles.inner, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg }]}>
         {header}
-        <View style={{ flex: 1 }}>{body}</View>
+        <PageTurn pageKey={pageKey} style={{ flex: 1 }}>{body}</PageTurn>
       </View>
       <DevPageSwitch to="/walk" style={{ left: space.lg, bottom: insets.bottom + space.sm }} />
       {state.overlay === "howItWorks" && <HowItWorksPopup onClose={() => dispatch({ type: "closeOverlay" })} />}

@@ -20,6 +20,7 @@ import { colors, size, text } from "../constants/theme";
 import type { LatLng, Route } from "../config/routes";
 import { toLngLat } from "../lib/geo";
 import { PawMarker } from "./ui/MapMarkers";
+import { PulseRing, Stamp } from "./ui/Motion";
 
 type Props = {
   route: Route;
@@ -69,16 +70,22 @@ export default function WalkMap({ route, path, walked, reachedCount, center, cur
         const done = i < reachedCount;
         return (
           <ViewAnnotation key={c.id} id={`cp-${c.id}`} lngLat={toLngLat(c.coordinate)} anchor="center">
-            <View style={[styles.pin, done && styles.pinDone]}
-              accessibilityLabel={`Checkpoint ${c.id}, ${done ? "reached" : "upcoming"}`}>
-              <Text style={[text.pinLetter, done && { color: colors.ink }]}>{c.id}</Text>
-            </View>
+            <Stamp play={done}>
+              <View style={[styles.pin, done && styles.pinDone]}
+                accessibilityLabel={`Checkpoint ${c.id}, ${done ? "reached" : "upcoming"}`}>
+                <Text style={[text.pinLetter, done && { color: colors.ink }]}>{c.id}</Text>
+              </View>
+            </Stamp>
           </ViewAnnotation>
         );
       })}
 
       <ViewAnnotation id="you" lngLat={toLngLat(current)} anchor="center">
-        <PawMarker />
+        {/* Room for the pulse ring to grow without being clipped */}
+        <View style={styles.you}>
+          <PulseRing size={size.pawPin} color={colors.green} />
+          <PawMarker />
+        </View>
       </ViewAnnotation>
     </Map>
   );
@@ -93,5 +100,6 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
   pinDone: { backgroundColor: colors.green, borderWidth: 2, borderColor: colors.ink },
+  you: { width: size.pawPin * 2.4, height: size.pawPin * 2.4, alignItems: "center", justifyContent: "center" },
   start: { width: S, height: S, borderRadius: S / 2, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.ink },
 });

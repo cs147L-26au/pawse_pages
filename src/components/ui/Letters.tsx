@@ -6,6 +6,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { colors, radius, size, space, text as baseText } from "../../constants/theme";
 import { useText } from "../../lib/textSize";
 import type { Letter, LetterKind } from "../../config/letters";
+import { Stamp } from "./Motion";
 
 // Connection = cool sage envelope + green leaf seal; Space = sunken envelope + red seal.
 const ENVELOPE = {
@@ -58,10 +59,12 @@ export function CollectedTag({ letter }: { letter: Letter }) {
   const text = useText();
   return (
     <View style={styles.tag} accessible accessibilityLabel={`Collected letter: ${letter.title}`}>
-      <Svg width={24} height={24} viewBox="0 0 24 24" accessibilityElementsHidden>
-        <Circle cx={12} cy={12} r={12} fill={ENVELOPE[letter.kind].seal} />
-        <SealMark kind={letter.kind} cx={12} cy={12} s={1.2} />
-      </Svg>
+      <Stamp play onMount delay={150}>
+        <Svg width={24} height={24} viewBox="0 0 24 24" accessibilityElementsHidden>
+          <Circle cx={12} cy={12} r={12} fill={ENVELOPE[letter.kind].seal} />
+          <SealMark kind={letter.kind} cx={12} cy={12} s={1.2} />
+        </Svg>
+      </Stamp>
       <View>
         <Text style={[styles.tagLabel]}>Collected</Text>
         <Text style={[text.cardTitle, { color: colors.white, fontSize: 16, lineHeight: 19 }]} numberOfLines={1}>{letter.title}</Text>

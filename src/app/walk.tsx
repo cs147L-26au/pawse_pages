@@ -6,6 +6,7 @@
 // Styling follows Jia's final design system (src/constants/theme.ts).
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useKeepAwake } from "expo-keep-awake";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -43,6 +44,9 @@ export default function WalkScreen() {
   // plan (GO fell back to the test route) → HARDCODED_WALK, as before.
   const [plan] = useState(getPlannedWalk);
   const { route: baseRoute, plannedMinutes, walkType } = plan ?? HARDCODED_WALK;
+  // Keep the screen on during the walk: iOS pauses GPS and spoken directions
+  // once the phone locks, and the booklet stays "closed" with the screen on.
+  useKeepAwake();
   const insets = useSafeAreaInsets();
   const text = useText();
   const { state, dispatch } = useWalkSession();
