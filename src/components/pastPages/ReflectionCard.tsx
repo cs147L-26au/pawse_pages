@@ -1,19 +1,21 @@
 // src/components/pastPages/ReflectionCard.tsx — one reflection on the Past
 // Pages list (right phone). Three looks, as in the design frames:
 //   collapsed  title, 3 lines of the reflection, date        (tap → expanded)
-//   expanded   outlined; full text or drawing, ✎ rename, "Open full reflection"
+//   expanded   outlined; full text or drawing, ✎ rename and 🗑 delete (top
+//              right; the list offers UNDO), "Open full reflection"
 //   editing    title field, "Location name: …", "Use default location name",
 //              SAVE / CANCEL
 // While one card is expanded the others are dimmed. Styling: theme tokens only
 // (colors.clay = "Past Pages editor outline", radius.control = saved cards).
 
 import { Feather } from "@expo/vector-icons";
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { colors, fonts, opacity, radius, shadow, space } from "../../constants/theme";
 import type { PastReflection } from "../../lib/db";
 import { cardTitle, checkpointLetter, defaultTitle, formatStamp } from "../../lib/pastPagesText";
+import { appleSpring, useReducedMotion } from "../../lib/motion";
 import { useText } from "../../lib/textSize";
 import { DrawingThumb } from "../reflect/DrawPad";
 import Button from "../ui/Button";
@@ -26,9 +28,11 @@ type Props = {
   onOpenFull: () => void;
   /** Save a rename: the new title, or null to go back to the default name. */
   onRename: (title: string | null) => Promise<void>;
+  /** Delete this page (the list offers UNDO). */
+  onDelete?: () => void;
 };
 
-export default function ReflectionCard({ reflection: r, expanded, dimmed, onPress, onOpenFull, onRename }: Props) {
+export default function ReflectionCard({ reflection: r, expanded, dimmed, onPress, onOpenFull, onRename, onDelete }: Props) {
   const text = useText();
   const [editing, setEditing] = useState(false);
   const title = cardTitle(r);
@@ -59,14 +63,27 @@ export default function ReflectionCard({ reflection: r, expanded, dimmed, onPres
       <View style={styles.titleRow}>
         <Text style={[text.letterTitle, styles.title]}>{title}</Text>
         {expanded && (
-          <Pressable
-            onPress={() => setEditing(true)}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={`Rename ${title}`}
-          >
-            <Feather name="edit-2" size={20} color={colors.ink} />
-          </Pressable>
+          <View style={styles.topIcons}>
+            <Pressable
+              onPress={() => setEditing(true)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={`Rename ${title}`}
+            >
+              <Feather name="edit-2" size={20} color={colors.ink} />
+            </Pressable>
+            {onDelete && (
+              <Pressable
+                onPress={onDelete}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${title}`}
+                accessibilityHint="You can undo this"
+              >
+                <Feather name="trash-2" size={20} color={colors.ink} />
+              </Pressable>
+            )}
+          </View>
         )}
       </View>
 
@@ -92,13 +109,24 @@ export function KeepCard({ reflection: r, dimmed, onPress }: { reflection: PastR
   const letter = checkpointLetter(r.checkpoint);
   const drawing = r.mode === "drawing";
   const walkType = r.walk?.walk_type ?? null;
+
+  // Dim and undim smoothly (while another page is open above the grid).
+  const reduced = useReducedMotion();
+  const fade = useRef(new Animated.Value(dimmed ? opacity.dimmed : 1)).current;
+  useEffect(() => {
+    const to = dimmed ? opacity.dimmed : 1;
+    if (reduced) { fade.setValue(to); return; }
+    Animated.spring(fade, { toValue: to, ...appleSpring.smooth, useNativeDriver: true }).start();
+  }, [dimmed, reduced, fade]);
+
   return (
+    <Animated.View style={{ opacity: fade }}>
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${formatStamp(r.created_at)}`}
       accessibilityHint="Opens this reflection"
-      style={[styles.keep, { backgroundColor: drawing ? colors.white : tintFor(walkType) }, drawing && styles.keepDrawing, dimmed && styles.dimmed]}
+      style={({ pressed }) => [styles.keep, { backgroundColor: drawing ? colors.white : tintFor(walkType) }, drawing && styles.keepDrawing, pressed && styles.keepPressed]}
     >
       <View style={styles.keepTop}>
         <Text style={[text.overline, styles.keepType]} numberOfLines={1}>{(walkType ?? "Walk").toUpperCase()}</Text>
@@ -113,6 +141,7 @@ export function KeepCard({ reflection: r, dimmed, onPress }: { reflection: PastR
         <Feather name={drawing ? "edit-2" : "mic"} size={13} color={colors.gray} />
       </View>
     </Pressable>
+    </Animated.View>
   );
 }
 
@@ -203,6 +232,8 @@ const styles = StyleSheet.create({
   },
   cardOpen: { borderColor: colors.clay },
   dimmed: { opacity: opacity.dimmed },
+  topIcons: { flexDirection: "row", alignItems: "center", gap: space.lg },
+  keepPressed: { transform: [{ scale: 0.98 }] },
   titleRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: space.sm },
   title: { flex: 1 },
   input: {
