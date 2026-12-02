@@ -6,9 +6,12 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
 
 import { colors, radius, text } from "../constants/theme";
+import { useSyncStatus } from "../lib/sync";
 
 export default function DevPageSwitch({ to, style }: { to: "/walk" | "/reflect"; style?: object }) {
-  if (!__DEV__) return null;
+  // Only for one-phone testing: once two phones are paired, each shows its own side.
+  const paired = useSyncStatus().peer;
+  if (!__DEV__ || paired) return null;
   return (
     <Pressable
       onPress={() => {

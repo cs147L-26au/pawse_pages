@@ -41,9 +41,12 @@ export function plannedCheckpointCount(totalMinutes: number): number {
  */
 export function walkingBudget(totalMinutes: number): Budget {
   const k = plannedCheckpointCount(totalMinutes);
+  // Short walks: subtracting reflection time left a 5-minute walk only 1-2
+  // minutes of walking, so the loop was a ~30 m triangle and the router drew
+  // odd doubled-back paths. Walk at least 60-80% of the total time.
   return {
-    min: Math.max(1, totalMinutes - 5 * k),
-    max: Math.max(1, totalMinutes - 3 * k),
+    min: Math.max(1, Math.round(totalMinutes * 0.6), totalMinutes - 5 * k),
+    max: Math.max(1, Math.round(totalMinutes * 0.8), totalMinutes - 3 * k),
   };
 }
 

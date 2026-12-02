@@ -28,19 +28,19 @@ export const WALK_TYPES: readonly WalkTypeInfo[] = [
   {
     id: "Gentle",
     title: "GENTLE",
-    description: "An easy walk with room to pause", // TODO(design): placeholder copy
+    description: "An easy walk with room to pause",
     icon: { family: "Feather", name: "feather" },
   },
   {
     id: "Steady",
     title: "STEADY",
-    description: "A balanced pace to clear your head", // TODO(design): placeholder copy
+    description: "A balanced pace to clear your head",
     icon: { family: "Feather", name: "compass" },
   },
   {
     id: "Brisk",
     title: "BRISK",
-    description: "A quicker walk to lift your energy", // TODO(design): placeholder copy
+    description: "A quicker walk to lift your energy",
     icon: { family: "Feather", name: "wind" },
   },
 ];

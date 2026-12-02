@@ -4,8 +4,8 @@
 // Styling comes from src/constants/theme.ts.
 
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,11 +13,12 @@ import CoverMap from "../components/CoverMap";
 import OnboardingPopup from "../components/OnboardingPopup";
 import { DevButton } from "../components/DevButton";
 import ActionButton from "../components/ui/ActionButton";
-import { DEFAULT_PREFERENCES } from "../config/preferences";
+import { DEFAULT_PREFERENCES, type Preferences } from "../config/preferences";
 import { HARDCODED_WALK } from "../config/routes";
 import { colors, fonts, space } from "../constants/theme";
 import { createWalk, updateWalk } from "../lib/db";
 import { displayCapsOffset } from "../lib/fontMetrics";
+import { formatMinutes } from "../lib/formatTime";
 import { getSyncCode, usePairedCode } from "../lib/pairing";
 import { loadPreferences } from "../lib/preferences";
 import { setActiveWalkId } from "../lib/sync";
@@ -40,6 +41,23 @@ export default function LandingScreen() {
   const { dispatch } = useWalkSession();
   const [starting, setStarting] = useState(false);
   const pairCode = usePairedCode(); // set from the dev menu's "Pair phones"
+
+  // What GO will plan (heuristic eval, severity 4: users couldn't tell what
+  // they'd customized). Reloaded whenever the cover comes back into view,
+  // e.g. after SAVE on Preferences.
+  const [prefs, setPrefs] = useState<Preferences | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      loadPreferences(getSyncCode())
+        .then((p) => alive && setPrefs(p ?? DEFAULT_PREFERENCES))
+        .catch(() => alive && setPrefs(DEFAULT_PREFERENCES));
+      return () => { alive = false; };
+    }, [pairCode]),
+  );
+  const walkLine = prefs
+    ? `${formatMinutes(prefs.plannedMinutes)} · ${prefs.walkType} · ${prefs.endsInLoop ? "Loop" : "One way"}`
+    : null;
 
   // Fresh walk session on BOTH phones ("reset" is synced), then open the map.
   // walkId = where sync.ts records progress (null = this walk isn't saved).
@@ -152,8 +170,10 @@ export default function LandingScreen() {
             <Feather name="settings" size={28} color={colors.white} />
           </Pressable>
 
-          {/* Dev-only: the header is hidden on this screen, so this is the way back. */}
-          <DevButton label="Dev menu" onPress={() => router.dismissTo("/")} />
+          {/* Pairing lives on the dev menu; once paired, the cover stays clean. */}
+          {pairCode
+            ? <View />
+            : <DevButton label="Pair phones" onPress={() => router.dismissTo("/")} />}
 
           {/* Past Pages: opens on both phones (filters here, reflections on the right) */}
           <Pressable
@@ -179,10 +199,13 @@ export default function LandingScreen() {
             disabled={starting}
             style={({ pressed }) => [styles.goCard, (pressed || starting) && styles.pressed]}
             accessibilityRole="button"
-            accessibilityLabel="Go: start your walk"
+            accessibilityLabel={walkLine ? `Go: start your ${walkLine.replace(/ · /g, ", ")} walk` : "Go: start your walk"}
             accessibilityState={{ busy: starting, disabled: starting }}
           >
             <Text style={styles.goText}>GO</Text>
+            {!starting && walkLine && (
+              <Text style={[text.caption, styles.walkLine]} numberOfLines={1}>{walkLine.toUpperCase()}</Text>
+            )}
             {starting && (
               <View style={styles.planning} accessibilityLiveRegion="polite">
                 <ActivityIndicator size="small" color={colors.gray} />
@@ -252,5 +275,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.sm,
   },
+  walkLine: { position: "absolute", bottom: space.lg, letterSpacing: 1.2, color: colors.gray },
   pressed: { opacity: 0.8 },
 });

@@ -5,19 +5,26 @@
 // end walk, how reflecting works.
 
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, overlay, radius, shadow, space, text as baseText } from "../../constants/theme";
 import { useText } from "../../lib/textSize";
 
 export function Popup({ title, subtitle, children }: { title?: string; subtitle?: string; children: ReactNode }) {
   const text = useText();
+  const insets = useSafeAreaInsets();
+  // Stays inside the safe area and scrolls when it's taller than the screen
+  // (e.g. at Large text), instead of running into the footer.
   return (
-    <View style={styles.scrim}>
+    <View style={[styles.scrim, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg }]}>
       <View style={[styles.panel, shadow.popup]} accessibilityViewIsModal>
-        {title && <Text style={text.popupTitle} accessibilityRole="header">{title}</Text>}
-        {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
-        {children}
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.panelContent}>
+          {title && <Text style={text.popupTitle} accessibilityRole="header">{title}</Text>}
+          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+          {children}
+        </ScrollView>
       </View>
     </View>
   );
@@ -53,9 +60,9 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center", paddingHorizontal: 24,
   },
   panel: {
-    width: "100%", maxWidth: 354, backgroundColor: colors.brown, borderRadius: radius.popup,
-    paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20, gap: space.lg,
+    width: "100%", maxWidth: 354, maxHeight: "100%", backgroundColor: colors.brown, borderRadius: radius.popup,
   },
+  panelContent: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20, gap: space.lg },
   subtitle: { fontFamily: baseText.caption.fontFamily, fontSize: 13, color: colors.white, textAlign: "center", marginTop: -6 },
   card: { backgroundColor: colors.cream, padding: space.lg, gap: space.md },
   tint: { backgroundColor: colors.green, paddingVertical: space.md, paddingHorizontal: space.lg },
