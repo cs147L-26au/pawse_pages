@@ -306,6 +306,24 @@ export async function renameReflection(reflectionId: string, title: string | nul
 }
 
 /**
+ * Past Pages → Delete this page. Hides it (sets deleted_at), like Settings →
+ * Delete all, so restoreReflection can bring it back (UNDO).
+ */
+export async function deleteReflection(reflectionId: string): Promise<void> {
+  const { error } = await supabase
+    .from("reflections")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", reflectionId);
+  if (error) throw error;
+}
+
+/** UNDO for deleteReflection. */
+export async function restoreReflection(reflectionId: string): Promise<void> {
+  const { error } = await supabase.from("reflections").update({ deleted_at: null }).eq("id", reflectionId);
+  if (error) throw error;
+}
+
+/**
  * Settings → "Delete all reflections…". Hides every reflection (sets
  * deleted_at) rather than removing rows, so the shared prototype database
  * keeps its data and needs no DELETE policy (see supabase/settings.sql).

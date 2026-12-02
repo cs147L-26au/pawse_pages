@@ -4,7 +4,9 @@
 //   • markers (design system "Checkpoint markers and route"):
 //       you are here = paw marker · done = lime A · upcoming = dark B
 //       start = small lime dot
+//   • double tap anywhere: back to you, at the starting zoom, north up
 
+import { useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   Camera,
@@ -12,6 +14,7 @@ import {
   Layer,
   Map,
   ViewAnnotation,
+  type CameraRef,
   type StyleSpecification,
 } from "@maplibre/maplibre-react-native";
 
@@ -19,6 +22,7 @@ import mapStyle from "../constants/map-style.json";
 import { colors, size, text } from "../constants/theme";
 import type { LatLng, Route } from "../config/routes";
 import { toLngLat } from "../lib/geo";
+import * as haptics from "../lib/haptics";
 import { PawMarker } from "./ui/MapMarkers";
 import { PulseRing, Stamp } from "./ui/Motion";
 
@@ -36,17 +40,36 @@ function line(points: LatLng[]): GeoJSON.Feature<GeoJSON.LineString> {
 }
 
 const ROUND = { "line-cap": "round", "line-join": "round" } as const;
+const ZOOM = 15.6; // starting zoom, and where double tap returns to
+const DOUBLE_TAP_MS = 300;
 
 export default function WalkMap({ route, path, walked, reachedCount, center, current }: Props) {
   const planned = path && path.length > 1 ? path : [route.start.coordinate, ...route.checkpoints.map((c) => c.coordinate)];
+
+  // Double tap = recenter on you (instead of MapLibre's double-tap zoom).
+  const cameraRef = useRef<CameraRef>(null);
+  const lastTap = useRef(0);
+  const onTap = () => {
+    const now = Date.now();
+    if (now - lastTap.current < DOUBLE_TAP_MS) {
+      lastTap.current = 0;
+      haptics.tick();
+      cameraRef.current?.easeTo({ center: toLngLat(current), zoom: ZOOM, bearing: 0, pitch: 0, duration: 450 });
+    } else {
+      lastTap.current = now;
+    }
+  };
 
   return (
     <Map
       style={StyleSheet.absoluteFill}
       mapStyle={mapStyle as StyleSpecification}
       accessibilityLabel={`Walk map. ${reachedCount} of ${route.checkpoints.length} checkpoints reached.`}
+      accessibilityHint="Double tap to center the map on you"
+      doubleTapZoom={false}
+      onPress={onTap}
     >
-      <Camera initialViewState={{ center: toLngLat(center), zoom: 15.6 }} />
+      <Camera ref={cameraRef} initialViewState={{ center: toLngLat(center), zoom: ZOOM }} />
 
       <GeoJSONSource id="route-planned" data={line(planned)}>
         <Layer id="route-planned-line" type="line" layout={ROUND}
