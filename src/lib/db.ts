@@ -273,20 +273,26 @@ export type PastReflection = Reflection & {
   walk: Pick<Walk, "walk_type" | "checkpoints" | "started_at"> | null;
 };
 
+/** One tester's walks: this pair code, started since the pairing began (getTesterSession in lib/pairing.ts). */
+export type TesterSession = { pairCode: string; since: Date };
+
 /**
- * Past Pages: every reflection with something to show, newest first.
- * The prototype stands in for a single-user device, so this isn't limited to
- * a pair code. Skips empty rows: spoken reflections with no transcript, and
- * drawings saved before strokes were stored (2026-11-24).
+ * Past Pages: the tester's reflections with something to show, newest first.
+ * Only walks from this tester's session, so other test runs don't show up.
+ * Skips empty rows: spoken reflections with no transcript, and drawings saved
+ * before strokes were stored (2026-11-24).
  * Optional filters: only since `since`, only walks of type `walkType`.
  */
 export async function getPastReflections(
+  session: TesterSession,
   filters: { since?: Date; walkType?: string } = {},
 ): Promise<PastReflection[]> {
-  // `walks!inner` when filtering by walk type, so non-matching rows drop out.
+  // `walks!inner` so rows whose walk doesn't match the filters drop out.
   let query = supabase
     .from("reflections")
-    .select(`*, walk:walks${filters.walkType ? "!inner" : ""}(walk_type, checkpoints, started_at)`)
+    .select("*, walk:walks!inner(walk_type, checkpoints, started_at)")
+    .eq("walk.pair_code", session.pairCode)
+    .gte("walk.started_at", session.since.toISOString())
     .or("strokes.not.is.null,text.neq.")
     .is("deleted_at", null) // Settings → Delete all reflections hides them
     .order("created_at", { ascending: false })
@@ -324,15 +330,26 @@ export async function restoreReflection(reflectionId: string): Promise<void> {
 }
 
 /**
- * Settings → "Delete all reflections…". Hides every reflection (sets
+ * Settings → "Delete all reflections…". Hides the tester's reflections (sets
  * deleted_at) rather than removing rows, so the shared prototype database
  * keeps its data and needs no DELETE policy (see supabase/settings.sql).
- * Returns how many were hidden.
+ * Other testers' pages are untouched. Returns how many were hidden.
  */
-export async function deleteAllReflections(): Promise<number> {
+export async function deleteAllReflections(session: TesterSession): Promise<number> {
+  // An update can't filter on the joined walk, so look up the walks first.
+  const walks = await supabase
+    .from("walks")
+    .select("id")
+    .eq("pair_code", session.pairCode)
+    .gte("started_at", session.since.toISOString());
+  if (walks.error) throw walks.error;
+  const walkIds = (walks.data ?? []).map((w) => w.id as string);
+  if (walkIds.length === 0) return 0;
+
   const { data, error } = await supabase
     .from("reflections")
     .update({ deleted_at: new Date().toISOString() })
+    .in("walk_id", walkIds)
     .is("deleted_at", null)
     .select("id");
   if (error) throw error;

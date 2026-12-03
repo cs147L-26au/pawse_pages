@@ -7,8 +7,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PairModal } from "../components/PairModal";
 import { colors, fonts, radius, space, text } from "../constants/theme";
-import { useMyPairCode, usePairedCode } from "../lib/pairing";
-import { publishSignal, subscribeSignals, useSyncStatus } from "../lib/sync";
+import { getPairedCode, useMyPairCode, usePairedCode } from "../lib/pairing";
+import { cancelStart, publishStart, subscribeStart, useSyncStatus } from "../lib/sync";
 
 // Walk and Settings open from the landing screen (GO and the gear button).
 const SCREENS: { side: "left" | "right"; label: string; href: Href }[] = [
@@ -32,17 +32,17 @@ export default function DevMenu() {
 
   // START on the other phone → open this phone's side too. Only while the dev
   // menu is showing, so it can never pull a phone out of a walk in progress.
+  // Listens even before this phone's status says "Connected", in case the
+  // other phone saw the connection first.
   useFocusEffect(
     useCallback(() => {
-      if (!side) return;
-      return subscribeSignals((signal) => {
-        if (signal === "start") router.push(HREF[side]);
-      });
-    }, [side, router]),
+      cancelStart(); // back on the dev menu: stop asking the other phone to start
+      return subscribeStart(() => router.push(getPairedCode() ? HREF.left : HREF.right));
+    }, [router]),
   );
 
   const open = (href: Href) => {
-    if (side) publishSignal("start"); // connected: bring the other phone along
+    if (side) publishStart(); // connected: bring the other phone along (repeats until it answers)
     router.push(href);
   };
 

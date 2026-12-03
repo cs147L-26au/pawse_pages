@@ -16,10 +16,14 @@ export const isValidPairCode = (code: string) => /^[0-9]{4}$/.test(code);
 
 // ── Right phone: this phone's own code ─────────────────────────────────────
 let myCode: string | null = null;
+let myCodeAt = new Date();
 
 /** This phone's own pair code, generated once per app session. */
 export function getMyPairCode(): string {
-  if (!myCode) myCode = String(Math.floor(Math.random() * 10_000)).padStart(PAIR_CODE_LENGTH, "0");
+  if (!myCode) {
+    myCode = String(Math.floor(Math.random() * 10_000)).padStart(PAIR_CODE_LENGTH, "0");
+    myCodeAt = new Date();
+  }
   return myCode;
 }
 
@@ -28,6 +32,7 @@ export const useMyPairCode = getMyPairCode;
 
 // ── Left phone: the code of the right phone it's paired with ───────────────
 let pairedCode: string | null = null;
+let pairedAt = new Date();
 const listeners = new Set<() => void>();
 
 /** Listen for pairing changes (outside React). Returns an unsubscribe function. */
@@ -37,6 +42,7 @@ export function subscribePairing(listener: () => void): () => void {
 }
 
 export function setPairedCode(code: string | null) {
+  if (code !== pairedCode) pairedAt = new Date(); // re-entering the same code keeps the session
   pairedCode = code;
   listeners.forEach((l) => l());
 }
@@ -54,4 +60,19 @@ export function usePairedCode(): string | null {
  */
 export function getSyncCode(): string {
   return pairedCode ?? getMyPairCode();
+}
+
+/** Allows for the phone's clock being a little off from the database's. */
+const CLOCK_SLACK_MS = 2 * 60_000;
+
+/**
+ * The current tester, for Past Pages and "Delete all reflections": walks
+ * saved with this pairing's code since it began. Each tester gets a fresh
+ * pairing, so they only see their own pages (pair codes are reused, hence
+ * the start time). A reload or re-pair starts from empty.
+ */
+export function getTesterSession(): { pairCode: string; since: Date } {
+  const pairCode = getSyncCode(); // also makes sure this phone's own code exists
+  const start = pairedCode ? pairedAt : myCodeAt;
+  return { pairCode, since: new Date(start.getTime() - CLOCK_SLACK_MS) };
 }

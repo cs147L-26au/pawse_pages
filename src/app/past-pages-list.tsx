@@ -6,9 +6,9 @@
 // seconds. Cards fade and slide as they open, close, and come and go. Opens from the blank page when the
 // left phone opens Past Pages, and goes back there on the left phone's BACK.
 //
-// The prototype stands in for a single-user device, so this lists every
-// reflection in the database (src/lib/db.ts getPastReflections), not just
-// this pairing's. Design may still change: styling is theme tokens only.
+// Only the current tester's pages: walks from this pairing since it began
+// (getTesterSession in src/lib/pairing.ts), so other test runs stay hidden.
+// Design may still change: styling is theme tokens only.
 
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -22,6 +22,7 @@ import { FadeUp } from "../components/ui/Motion";
 import { colors, radius, shadow, space } from "../constants/theme";
 import { deleteReflection, getPastReflections, renameReflection, restoreReflection, type PastReflection } from "../lib/db";
 import { useReducedMotion } from "../lib/motion";
+import { getTesterSession } from "../lib/pairing";
 import { cardTitle, formatStamp, totalLabel } from "../lib/pastPagesText";
 import { useSyncStatus } from "../lib/sync";
 import { useText } from "../lib/textSize";
@@ -71,7 +72,7 @@ export default function PastPagesListScreen() {
     setExpandedId(null);
     setFullId(null);
     const since = sinceDate(filters.date) ?? undefined;
-    getPastReflections({
+    getPastReflections(getTesterSession(), {
       since,
       walkType: filters.walkType === "all" ? undefined : filters.walkType,
     })
