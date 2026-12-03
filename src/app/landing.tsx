@@ -129,7 +129,9 @@ export default function LandingScreen() {
       const walkId = await createWalk({
         plannedMinutes: plan?.plannedMinutes ?? HARDCODED_WALK.plannedMinutes,
         walkType: plan?.walkType ?? HARDCODED_WALK.walkType,
-        pairCode: code ?? undefined,
+        // Not paired (one-phone testing): this phone's own code, so the walk
+        // still shows in this phone's Past Pages (getTesterSession).
+        pairCode: code ?? getSyncCode(),
         checkpoints,
       });
       // Name each checkpoint after its street, for Past Pages. Runs in the
