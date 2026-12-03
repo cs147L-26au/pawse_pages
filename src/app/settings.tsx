@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { colors, fonts } from "../constants/theme";
 import { deleteAllReflections } from "../lib/db";
+import { getTesterSession } from "../lib/pairing";
 import { displayCapsOffset } from "../lib/fontMetrics";
 import { setTextSize, type TextSize, TEXT_SCALE, useTextSize } from "../lib/textSize";
 import { setSettings, useSettings, type DistanceUnit, type ReflectStart } from "../state/settings";
@@ -31,7 +32,7 @@ export default function SettingsScreen() {
   const { spokenDirections, buzzAtCheckpoints, distance, reflectStart, textSize, keepRecordings } = useSettings();
   const [deleting, setDeleting] = useState(false);
 
-  // Hides every reflection from Past Pages (see deleteAllReflections in lib/db.ts).
+  // Hides this tester's reflections from Past Pages (see deleteAllReflections in lib/db.ts).
   const confirmDelete = () =>
     Alert.alert(
       "Delete all reflections?",
@@ -44,7 +45,7 @@ export default function SettingsScreen() {
           onPress: async () => {
             setDeleting(true);
             try {
-              const n = await deleteAllReflections();
+              const n = await deleteAllReflections(getTesterSession());
               Alert.alert("Reflections deleted", n === 1 ? "1 reflection was deleted." : `${n} reflections were deleted.`);
             } catch (e) {
               console.warn("[settings] delete reflections failed", e);

@@ -41,9 +41,8 @@ export function setActiveWalkId(id: string | null) {
 // state (so they don't go through the walkSession reducer).
 //   "walkClosed": left phone tapped DONE on the summary → right phone goes back
 //                 to its blank page (listened for in app/blank.tsx).
-//   "start":      one phone tapped START on the dev menu → the other phone opens
-//                 its own side too (listened for in app/index.tsx).
-export type Signal = "walkClosed" | "start";
+// START on the dev menu has its own messages, see publishStart() below.
+export type Signal = "walkClosed";
 
 // ── Past Pages ─────────────────────────────────────────────────────────────
 // The left phone shows Past Pages' filters, the right phone the reflections.
@@ -96,6 +95,7 @@ const handlers = new Set<(action: SyncedAction) => void>();
 const signalHandlers = new Set<(signal: Signal) => void>();
 const pagesHandlers = new Set<(message: PagesMessage) => void>();
 const settingsHandlers = new Set<(settings: Partial<Settings>) => void>();
+const startHandlers = new Set<() => void>();
 let channel: RealtimeChannel | null = null;
 let channelCode: string | null = null;
 let stopWatchingPairing: (() => void) | null = null;
@@ -125,6 +125,17 @@ function connect() {
     })
     .on("broadcast", { event: "settings" }, ({ payload }) => {
       settingsHandlers.forEach((h) => h(payload as Partial<Settings>));
+    })
+    .on("broadcast", { event: "start" }, ({ payload }) => {
+      const { id } = payload as { id: string };
+      // Always answer, even off the dev menu, so the other phone stops asking.
+      ch.send({ type: "broadcast", event: "startAck", payload: { id } });
+      if (id === lastStartId) return; // a repeat of a START we already handled
+      lastStartId = id;
+      startHandlers.forEach((h) => h());
+    })
+    .on("broadcast", { event: "startAck" }, ({ payload }) => {
+      if ((payload as { id: string }).id === pendingStart?.id) cancelStart();
     })
     .on("presence", { event: "sync" }, () => {
       if (channel !== ch) return; // an old channel we've since left
@@ -192,6 +203,49 @@ export function subscribeSignals(onSignal: (signal: Signal) => void): () => void
   };
 }
 
+// ── START (dev menu) ──────────────────────────────────────────────────────
+// START on one phone opens both phones' sides. A single broadcast is easy to
+// miss (the other phone was locked, briefly offline, or hadn't seen the
+// connection yet), so the phone that pressed START repeats it until the other
+// phone answers "startAck", for up to START_RETRY_FOR_MS. Each START has an id
+// so the repeats only open the other side once.
+const START_RETRY_EVERY_MS = 1500;
+const START_RETRY_FOR_MS = 2 * 60_000;
+let pendingStart: { id: string; timer: ReturnType<typeof setInterval> } | null = null;
+let lastStartId: string | null = null;
+
+/** START on the dev menu: ask the paired phone to open its side, until it answers. */
+export function publishStart(): void {
+  cancelStart();
+  const id = Math.random().toString(36).slice(2);
+  const giveUpAt = Date.now() + START_RETRY_FOR_MS;
+  const send = () => {
+    connect();
+    channel?.send({ type: "broadcast", event: "start", payload: { id } });
+  };
+  pendingStart = {
+    id,
+    timer: setInterval(() => (Date.now() > giveUpAt ? cancelStart() : send()), START_RETRY_EVERY_MS),
+  };
+  send();
+}
+
+/** Stop repeating START (the other phone answered, or this phone is back on the dev menu). */
+export function cancelStart(): void {
+  if (pendingStart) clearInterval(pendingStart.timer);
+  pendingStart = null;
+}
+
+/** The paired phone pressed START. Returns an unsubscribe function. */
+export function subscribeStart(onStart: () => void): () => void {
+  startHandlers.add(onStart);
+  startListening();
+  return () => {
+    startHandlers.delete(onStart);
+    stopListeningIfIdle();
+  };
+}
+
 /** Send a Past Pages message to the paired phone (see PagesMessage above). */
 export function publishPages(message: PagesMessage): void {
   connect();
@@ -239,7 +293,14 @@ function startListening() {
 }
 
 function stopListeningIfIdle() {
-  if (handlers.size > 0 || signalHandlers.size > 0 || pagesHandlers.size > 0 || settingsHandlers.size > 0) return;
+  if (
+    handlers.size > 0 ||
+    signalHandlers.size > 0 ||
+    pagesHandlers.size > 0 ||
+    settingsHandlers.size > 0 ||
+    startHandlers.size > 0
+  )
+    return;
   stopWatchingPairing?.();
   stopWatchingPairing = null;
   disconnect();
