@@ -1,9 +1,10 @@
 // src/app/past-pages-list.tsx — Past Pages, RIGHT phone: every saved
 // reflection that matches the filters chosen on the left phone
 // (src/app/past-pages.tsx, shared through src/state/pastPages.ts).
-// Tap a card to expand it (the others dim); ✎ renames it; "Open full
-// reflection" shows it on its own page; Delete hides it, with UNDO for a few
-// seconds. Cards fade and slide as they open, close, and come and go. Opens from the blank page when the
+// Tap a card to expand it (the others dim); "Open full reflection" shows it
+// on its own page; Delete hides it, with UNDO for a few seconds. Read-only
+// otherwise (no keyboard). Cards fade and slide as they open, close, and come
+// and go. Opens from the blank page when the
 // left phone opens Past Pages, and goes back there on the left phone's BACK.
 //
 // Only the current tester's pages: walks from this pairing since it began
@@ -20,7 +21,7 @@ import ReflectionCard, { KeepCard, ReflectionBody } from "../components/pastPage
 import Button from "../components/ui/Button";
 import { FadeUp } from "../components/ui/Motion";
 import { colors, radius, shadow, space } from "../constants/theme";
-import { deleteReflection, getPastReflections, renameReflection, restoreReflection, type PastReflection } from "../lib/db";
+import { deleteReflection, getPastReflections, restoreReflection, type PastReflection } from "../lib/db";
 import { useReducedMotion } from "../lib/motion";
 import { getTesterSession } from "../lib/pairing";
 import { cardTitle, formatStamp, totalLabel } from "../lib/pastPagesText";
@@ -85,19 +86,6 @@ export default function PastPagesListScreen() {
       cancelled = true;
     };
   }, [filters.date, filters.walkType, attempt]);
-
-  const rename = useCallback(async (id: string, title: string | null) => {
-    try {
-      await renameReflection(id, title);
-    } catch (e) {
-      console.warn("[past pages] rename failed", e);
-      Alert.alert("Couldn't rename this page", "Check your internet connection and try again.");
-      throw e; // keep the editor open
-    }
-    setLoad((l) =>
-      l.status === "ready" ? { ...l, items: l.items.map((r) => (r.id === id ? { ...r, title } : r)) } : l,
-    );
-  }, []);
 
   const remove = useCallback(async (item: PastReflection) => {
     if (load.status !== "ready") return;
@@ -180,7 +168,7 @@ export default function PastPagesListScreen() {
 
             {load.status === "ready" && items.length > 0 && (
               <ScrollView ref={listRef as never} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-                {/* Tapped tile opens here, full width, with rename and "Open full reflection" */}
+                {/* Tapped tile opens here, full width, with delete and "Open full reflection" */}
                 {expanded && (
                   // Each page you open fades and rises in
                   <FadeUp key={expanded.id} distance={16}>
@@ -190,7 +178,6 @@ export default function PastPagesListScreen() {
                       dimmed={false}
                       onPress={() => toggleExpanded(expanded.id)}
                       onOpenFull={() => setFullId(expanded.id)}
-                      onRename={(title) => rename(expanded.id, title)}
                       onDelete={() => remove(expanded)}
                     />
                   </FadeUp>
