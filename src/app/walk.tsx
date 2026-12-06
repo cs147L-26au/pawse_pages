@@ -12,7 +12,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { demoRouteAround, HARDCODED_WALK, isUnsetRoute, type LatLng } from "../config/routes";
-import { LETTERS } from "../config/letters";
+import { dealLetters, type CheckpointLetters } from "../config/letters";
 import { colors, size, space } from "../constants/theme";
 import { useText } from "../lib/textSize";
 import { useWalkingRoute } from "../lib/walkingRoute";
@@ -51,6 +51,8 @@ export default function WalkScreen() {
   const insets = useSafeAreaInsets();
   const text = useText();
   const { state, dispatch } = useWalkSession();
+  // This walk's letters, at random from the bank (same for the whole walk).
+  const dealt = useMemo(() => dealLetters(state.startedAt), [state.startedAt]);
   const activeEntries = useActiveEntries();
   const minutesLeft = useCountdown(plannedMinutes, state.startedAt);
   const settings = useSettings();
@@ -171,8 +173,8 @@ export default function WalkScreen() {
     );
   }
 
-  const cp = state.activeCheckpoint as keyof typeof LETTERS | null;
-  const letters = cp ? LETTERS[cp] : null;
+  const cp = state.activeCheckpoint as keyof CheckpointLetters | null;
+  const letters = cp ? dealt[cp] : null;
   const top = insets.top + space.sm;
   const finished = state.phase === "finished";
   const showPrompt = state.phase === "reflecting" && state.letter;

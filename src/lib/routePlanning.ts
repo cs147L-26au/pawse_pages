@@ -129,10 +129,11 @@ export function snapEnd(current: LatLng | null, allowed: LatLng[], start: LatLng
 }
 
 /** Equilateral-triangle loop `[start, W1, W2, start]` with perimeter = budget midpoint x scale. */
-export function loopWaypoints(start: LatLng, budget: Budget, scale = 1): LatLng[] {
+export function loopWaypoints(start: LatLng, budget: Budget, scale = 1, heading = 0): LatLng[] {
+  // `heading` turns the whole triangle (degrees clockwise; 0 = it points north).
   const mid = (budget.min + budget.max) / 2;
   const side = ((mid * STRAIGHT_M_PER_MIN) / 3) * scale;
-  return [start, offsetMeters(start, 330, side), offsetMeters(start, 30, side), start];
+  return [start, offsetMeters(start, (330 + heading) % 360, side), offsetMeters(start, (30 + heading) % 360, side), start];
 }
 
 /** Factor to shrink/grow the loop so it fits the budget, or null if already inside it. */

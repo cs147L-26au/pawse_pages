@@ -22,6 +22,7 @@ import { displayCapsOffset } from "../lib/fontMetrics";
 import { formatMinutes } from "../lib/formatTime";
 import { getSyncCode, usePairedCode } from "../lib/pairing";
 import { loadPreferences } from "../lib/preferences";
+import * as haptics from "../lib/haptics";
 import { setActiveWalkId } from "../lib/sync";
 import { useText } from "../lib/textSize";
 import {
@@ -71,14 +72,31 @@ export default function LandingScreen() {
     router.push("/walk");
   };
 
-  const onGo = () => {
-    if (pairCode) return startWalk(pairCode);
+  // Long-press GO: ask first, then a random loop.
+  const confirmRandom = () => {
+    if (starting) return;
+    haptics.tick();
+    const minutes = formatMinutes(prefs?.plannedMinutes ?? DEFAULT_PREFERENCES.plannedMinutes);
+    Alert.alert(
+      "Take a random walk?",
+      `We'll plan a ${minutes} loop in a surprise direction from where you are. Your saved preferences stay the same.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Go", onPress: () => onGo(true) },
+      ],
+    );
+  };
+
+  // Tap GO: your saved Preferences (a random loop if nothing is saved).
+  // Long-press GO: a random loop anyway, same length and walk type.
+  const onGo = (random = false) => {
+    if (pairCode) return startWalk(pairCode, random);
     Alert.alert(
       "Right screen not paired",
       "Pair with the other phone from the dev menu so it can follow along with your walk.",
       [
         { text: "Go to dev menu", onPress: () => router.dismissTo("/") },
-        { text: "Walk without it", onPress: () => startWalk(null) },
+        { text: "Walk without it", onPress: () => startWalk(null, random) },
       ],
     );
   };
@@ -86,7 +104,7 @@ export default function LandingScreen() {
   // GO: plan the walk from the saved Preferences (from where you are now),
   // create it in Supabase (tagged with the pair code, which is what tells the
   // paired right phone to open its reflect page), then open the walk.
-  const startWalk = async (code: string | null) => {
+  const startWalk = async (code: string | null, random = false) => {
     if (starting) return;
     setStarting(true);
     try {
@@ -103,13 +121,12 @@ export default function LandingScreen() {
         );
         return;
       }
-      // Nothing saved (or it can't be loaded): plan with the defaults.
-      const prefs =
-        (await loadPreferences(getSyncCode()).catch((e) => {
-          console.warn("[preferences] load failed at GO, using defaults", e);
-          return null;
-        })) ?? DEFAULT_PREFERENCES;
-      const plan = await planWalk(here, prefs);
+      // Nothing saved (or it can't be loaded): the defaults, in a random direction.
+      const saved = await loadPreferences(getSyncCode()).catch((e) => {
+        console.warn("[preferences] load failed at GO, using defaults", e);
+        return null;
+      });
+      const plan = await planWalk(here, saved ?? DEFAULT_PREFERENCES, undefined, { random: random || !saved });
       await createAndOpen(code, plan);
     } catch (e) {
       console.warn("[walk] planning failed", e);
@@ -201,13 +218,18 @@ export default function LandingScreen() {
           {/* Sinks a little while pressed, springs back on release */}
           <Animated.View style={[styles.goWrap, goPress.style]}>
             <Pressable
-              onPress={onGo}
+              onPress={() => onGo()}
+              onLongPress={confirmRandom}
+              delayLongPress={500}
               onPressIn={goPress.onPressIn}
               onPressOut={goPress.onPressOut}
               disabled={starting}
               style={({ pressed }) => [styles.goCard, (pressed || starting) && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel={walkLine ? `Go: start your ${walkLine.replace(/ · /g, ", ")} walk` : "Go: start your walk"}
+              accessibilityHint="Long press for a random walk"
+              accessibilityActions={[{ name: "longpress", label: "Random walk" }]}
+              onAccessibilityAction={(e) => e.nativeEvent.actionName === "longpress" && confirmRandom()}
               accessibilityState={{ busy: starting, disabled: starting }}
             >
               <Text style={styles.goText}>GO</Text>
