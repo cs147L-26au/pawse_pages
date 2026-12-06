@@ -46,16 +46,19 @@ const CHECKPOINT_IDS: Checkpoint["id"][] = ["A", "B", "C", "D"];
 
 // ── Shared with the Preferences map ────────────────────────────────────────
 
-/** A loop from `start` that takes about the walking budget for `totalMinutes`. */
-export async function fetchLoopPath(start: LatLng, totalMinutes: number, signal?: AbortSignal): Promise<LatLng[]> {
+/**
+ * A loop from `start` that takes about the walking budget for `totalMinutes`.
+ * `heading` turns the loop (degrees clockwise; 0 = heads north first).
+ */
+export async function fetchLoopPath(start: LatLng, totalMinutes: number, signal?: AbortSignal, heading = 0): Promise<LatLng[]> {
   const budget = walkingBudget(totalMinutes);
-  const waypoints = loopWaypoints(start, budget);
+  const waypoints = loopWaypoints(start, budget, 1, heading);
   try {
     const first = await fetchWalkingPath(waypoints, signal);
     const scale = first.minutes > 0 ? loopScale(first.minutes, budget) : null;
     if (scale === null) return removeSpurs(first.path);
     try {
-      return removeSpurs((await fetchWalkingPath(loopWaypoints(start, budget, scale), signal)).path);
+      return removeSpurs((await fetchWalkingPath(loopWaypoints(start, budget, scale, heading), signal)).path);
     } catch (e) {
       if (signal?.aborted) throw e;
       console.warn("[plan] loop rescale unavailable, keeping the first path", e);
@@ -103,11 +106,22 @@ export type PlannedWalk = {
   endsInLoop: boolean;
 };
 
-export async function planWalk(start: LatLng, prefs: Preferences, signal?: AbortSignal): Promise<PlannedWalk> {
-  const { plannedMinutes, endsInLoop, walkType } = prefs;
+/**
+ * Plan a walk from `start`. `random`: a loop in a random direction (same
+ * length and walk type), ignoring any saved end point. Used when nothing is
+ * saved, and by long-pressing GO.
+ */
+export async function planWalk(
+  start: LatLng,
+  prefs: Preferences,
+  signal?: AbortSignal,
+  { random = false }: { random?: boolean } = {},
+): Promise<PlannedWalk> {
+  const { plannedMinutes, walkType } = prefs;
+  const endsInLoop = random || prefs.endsInLoop;
   let path: LatLng[];
   if (endsInLoop) {
-    path = await fetchLoopPath(start, plannedMinutes, signal);
+    path = await fetchLoopPath(start, plannedMinutes, signal, random ? Math.random() * 360 : 0);
   } else {
     const candidates = await fetchEndCandidates(start, plannedMinutes, signal);
     // No reachable point at all (shouldn't happen): head north for the budget.

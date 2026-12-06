@@ -116,3 +116,13 @@ test("removeSpurs drops an out-and-back dead end but keeps a loop", async () => 
   const loop = [at(0, 0), at(0, 100), at(100, 100), at(100, 0), at(0, 0)];
   assert.equal(removeSpurs(loop).length, loop.length);
 });
+
+test("loopWaypoints heading turns the loop without changing its size", () => {
+  const budget = { min: 5, max: 9 };
+  const [, n1, n2] = loopWaypoints(START, budget);
+  const [, t1, t2] = loopWaypoints(START, budget, 1, 180);
+  // Turned 180°: the first corner now sits south of the start, the same distance away.
+  assert.ok(n1.latitude > START.latitude && t1.latitude < START.latitude);
+  assert.ok(Math.abs(distanceMeters(START, t1) - distanceMeters(START, n1)) < 1);
+  assert.ok(Math.abs(distanceMeters(START, t2) - distanceMeters(START, n2)) < 1);
+});
